@@ -1,0 +1,112 @@
+package me.timschneeberger.rootlessjamesdsp.activity
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import me.timschneeberger.rootlessjamesdsp.liveprog.EelNumberRangeProperty
+import me.timschneeberger.rootlessjamesdsp.liveprog.EelParser
+import me.timschneeberger.rootlessjamesdsp.utils.Constants
+import me.timschneeberger.rootlessjamesdsp.utils.extensions.ContextExtensions.sendLocalBroadcast
+import org.json.JSONArray
+import org.json.JSONObject
+import timber.log.Timber
+
+/**
+ * Layar kontrol bergaya DLMS untuk skrip Liveprog "DLMS Pro".
+ * UI = WebView (assets/dlms/index.html). Nilai parameter ditulis ke file skrip
+ * (sama seperti layar parameter standar), lalu satu broadcast reload dikirim.
+ */
+class DlmsActivity : BaseActivity() {
+    private val eelParser = EelParser()
+    private var path = ""
+    private lateinit var web: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        path = intent.getStringExtra(LiveprogParamsActivity.EXTRA_TARGET_FILE) ?: ""
+        eelParser.load(path, true)
+        if (!eelParser.isFileLoaded) {
+            finish()
+            return
+        }
+
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            setBackgroundColor(Color.parseColor("#0b0d10"))
+            fitsSystemWindows = true
+            addJavascriptInterface(Bridge(), "Android")
+        }
+        setContentView(web)
+        web.loadUrl("file:///android_asset/dlms/index.html")
+    }
+
+    override fun onDestroy() {
+        if (::web.isInitialized) web.destroy()
+        super.onDestroy()
+    }
+
+    inner class Bridge {
+        /** Daftar parameter + nilai saat ini dari file skrip. */
+        @JavascriptInterface
+        fun getState(): String {
+            eelParser.load(path, true)
+            val arr = JSONArray()
+            eelParser.properties.forEach { p ->
+                if (p is EelNumberRangeProperty<*>) {
+                    arr.put(
+                        JSONObject()
+                            .put("k", p.key)
+                            .put("v", p.value.toDouble())
+                            .put("min", p.minimum.toDouble())
+                            .put("max", p.maximum.toDouble())
+                            .put("step", p.step.toDouble())
+                    )
+                }
+            }
+            return JSONObject().put("params", arr).toString()
+        }
+
+        /** Terapkan banyak nilai sekaligus, lalu reload skrip satu kali. */
+        @Suppress("UNCHECKED_CAST")
+        @JavascriptInterface
+        fun apply(json: String) {
+            try {
+                val o = JSONObject(json)
+                eelParser.load(path, true)
+                var changed = false
+                eelParser.properties.toList().forEach { p ->
+                    if (p is EelNumberRangeProperty<*> && o.has(p.key)) {
+                        val fp = p as EelNumberRangeProperty<Float>
+                        val nv = fp.validateRange(o.getDouble(p.key).toFloat())
+                        if (nv != fp.value) {
+                            fp.value = nv
+                            eelParser.manipulateProperty(fp)
+                            changed = true
+                        }
+                    }
+                }
+                if (changed) {
+                    runOnUiThread { this@DlmsActivity.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG)) }
+                }
+            } catch (ex: Exception) {
+                Timber.e(ex, "DLMS apply failed")
+            }
+        }
+
+        @JavascriptInterface
+        fun openStandard() {
+            runOnUiThread {
+                startActivity(
+                    Intent(this@DlmsActivity, LiveprogParamsActivity::class.java)
+                        .putExtra(LiveprogParamsActivity.EXTRA_TARGET_FILE, path)
+                )
+            }
+        }
+    }
+}

@@ -155,6 +155,17 @@
         </activity>
 
         <activity
+            android:name=".activity.DlmsActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:label="DLMS Pro"
+            android:theme="@style/Theme.RootlessJamesDSP">
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value=".activity.MainActivity" />
+        </activity>
+
+        <activity
             android:name=".activity.LiveprogEditorActivity"
             android:exported="false"
             android:label="@string/title_activity_liveprog_editor"

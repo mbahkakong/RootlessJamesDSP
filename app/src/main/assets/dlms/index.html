@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DLMS Pro</title>
+<style>
+:root{--bg:#e9ebef;--pn:#fff;--tx:#15181d;--mu:#6a7180;--bd:#cfd3da;--gr:#f6f7f9;--grid:#d3d7de;--ac:#e8590c;--cv:#c2410c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0d10;--pn:#14171c;--tx:#e6e9ee;--mu:#8b93a1;--bd:#262b33;--gr:#07090b;--grid:#222831;--ac:#ff8a3d;--cv:#ffa94d}}
+:root[data-theme="dark"]{--bg:#0b0d10;--pn:#14171c;--tx:#e6e9ee;--mu:#8b93a1;--bd:#262b33;--gr:#07090b;--grid:#222831;--ac:#ff8a3d;--cv:#ffa94d}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0 auto;max-width:600px;padding:10px;color:var(--tx);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.v{font-family:ui-monospace,Menlo,Consolas,monospace}
+header{display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px}
+h1{font-size:19px;margin:0;letter-spacing:.04em}h1 small{display:block;font-size:10px;color:var(--mu);font-weight:400;letter-spacing:.06em;text-transform:uppercase}
+#st{font-size:11px;color:var(--mu);margin-bottom:8px;min-height:15px}
+.pn{background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px}
+.pn h2,.sub{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin:0 0 6px;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row>label{flex:0 0 84px;font-size:12px;color:var(--mu)}
+.row output{flex:0 0 74px;text-align:right;font-size:12px;font-family:ui-monospace,Menlo,monospace}
+input[type=range]{flex:1;min-width:0;accent-color:var(--ac)}
+button,select{background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:8px 10px;font:inherit;min-height:36px}
+select{flex:1;min-width:0}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+.seg{display:flex}.seg button{border-radius:0;padding:6px 10px;font-size:12px}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0}
+.tg{min-width:60px;font-size:12px;font-weight:700}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;font-size:12px;font-weight:600;padding:9px 4px}
+canvas{width:100%;aspect-ratio:1.65;display:block;border-radius:8px;touch-action:none;cursor:crosshair}
+.chips{display:flex;gap:6px;margin:8px 0}
+.chip{flex:1;border:2px solid var(--c);font-weight:700;padding:6px 0}
+.chip.on{background:var(--c);color:#000}.chip.dim{opacity:.45}
+.lnk{font-size:12px;color:var(--mu);text-align:center;text-decoration:underline;margin:4px 0 16px}
+</style>
+</head>
+<body>
+<header><h1>DLMS PRO<small>Liveprog controller</small></h1>
+<div class="seg" id="mode"><button data-m="0">XOVER</button><button data-m="1">STEREO</button></div></header>
+<div id="st" class="v">Memuat…</div>
+<div class="tabs" id="tabs"></div>
+<div class="pn"><h2>Parametric EQ · 6 band</h2><canvas id="gr"></canvas><div class="chips" id="chips"></div><div id="bed"></div></div>
+<div class="pn"><h2>Crossover</h2><div id="xo"></div></div>
+<div class="pn"><h2 id="dh">Output</h2><div id="dyn"></div></div>
+<div class="pn"><h2>Preset</h2>
+ <div class="row"><select id="ps"></select></div>
+ <div class="row"><button id="sv">Simpan</button><button id="dl">Hapus</button><button id="rs">Reset</button></div></div>
+<div class="lnk" id="std">Buka slider standar</div>
+
+<script>
+const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const SR=48000,FMIN=20,FMAX=20000,D0=-30,D1=15;
+const COL=["#ff5a5f","#ffa94d","#ffd43b","#69db7c","#4dabf7","#b197fc"];
+const QS={1:[.5],2:[.70710678,.70710678],3:[.5412,1.3065,.5412,1.3065]};
+const DEFS={xbyp:0,fc:100,slp:2,shpf:20,hlpf:20000,sgain:0,hgain:0,sdly:0,hdly:0,spol:0,hpol:0,slim:0,hlim:0};
+const BF={s:[40,63,80,100,160,250],h:[200,500,1000,2500,6000,12000]};
+for(const c of "sh")for(let i=1;i<=6;i++){DEFS[c+i+"f"]=BF[c][i-1];DEFS[c+i+"g"]=0;DEFS[c+i+"q"]=1}
+const BI={...DEFS};
+const PR={"Default 100 Hz":{},"Sub 80 Hz":{fc:80},"Sub 120 Hz":{fc:120},"Stereo flat":{xbyp:1},
+ "Sub boost +6 dB":{s1g:6,s1f:45},"Vokal jelas":{h3f:2500,h3g:3,h4f:4000,h4g:2,h1f:250,h1g:-3}};
+let P={...DEFS},ch="s",bi=1,tm=null,C={};
+const hasA=typeof Android!=="undefined";
+let USER={};try{USER=JSON.parse(localStorage.getItem("dlms_user")||"{}")}catch(e){}
+if(hasA){try{JSON.parse(Android.getState()).params.forEach(p=>{P[p.k]=p.v})}catch(e){}}
+
+const hz=v=>v>=1000?(v/1000).toFixed(2)+" kHz":v.toFixed(v<100?1:0)+" Hz",db=v=>(v>0?"+":"")+v.toFixed(1)+" dB";
+function qz(k,v){
+ if(/^(fc|shpf|hlpf|[sh]\df|slp|xbyp|spol|hpol)$/.test(k))return Math.round(v);
+ if(/dly$/.test(k))return Math.round(v*20)/20;
+ if(/q$/.test(k))return Math.round(v*10)/10;
+ return Math.round(v*2)/2;
+}
+function setSt(t){$("st").textContent=t}
+function sched(){setSt("Menunggu dilepas…");clearTimeout(tm);tm=setTimeout(flush,700)}
+function flush(){
+ clearTimeout(tm);tm=null;const o={};for(const k in P)o[k]=qz(k,P[k]);
+ if(hasA){try{Android.apply(JSON.stringify(o));setSt("Diterapkan ✓")}catch(e){setSt("Gagal: "+e)}}
+ else setSt("Pratinjau (di luar aplikasi)");
+}
+
+/* ---- respons filter (RBJ) ---- */
+function mag(t,f0,q,g,f){
+ const w0=2*Math.PI*f0/SR,c=Math.cos(w0),s=Math.sin(w0),al=s/(2*q);let b0,b1,b2,a0,a1,a2;
+ if(t=="lp"){b0=(1-c)/2;b1=1-c;b2=b0;a0=1+al;a1=-2*c;a2=1-al}
+ else if(t=="hp"){b0=(1+c)/2;b1=-(1+c);b2=b0;a0=1+al;a1=-2*c;a2=1-al}
+ else{const A=Math.pow(10,g/40);b0=1+al*A;b1=-2*c;b2=1-al*A;a0=1+al/A;a1=-2*c;a2=1-al/A}
+ const w=2*Math.PI*f/SR,cw=Math.cos(w),c2=Math.cos(2*w);
+ const n=b0*b0+b1*b1+b2*b2+2*(b0*b1+b1*b2)*cw+2*b0*b2*c2,d=a0*a0+a1*a1+a2*a2+2*(a0*a1+a1*a2)*cw+2*a0*a2*c2;
+ return 10*Math.log10(Math.max(n/d,1e-12));
+}
+function resp(c,f){
+ let d=0;
+ if(P.xbyp<.5)(QS[P.slp]||QS[2]).forEach(q=>d+=mag(c=="s"?"lp":"hp",P.fc,q,0,f));
+ if(c=="s"&&P.shpf>20.5)d+=mag("hp",P.shpf,.70710678,0,f);
+ if(c=="h"&&P.hlpf<19999)d+=mag("lp",P.hlpf,.70710678,0,f);
+ for(let i=1;i<=6;i++){const g=P[c+i+"g"];if(g)d+=mag("pk",P[c+i+"f"],P[c+i+"q"],g,f)}
+ return d+P[c=="s"?"sgain":"hgain"];
+}
+
+/* ---- kontrol ---- */
+function ctl(p,lab,k,min,max,step,fmt,log){
+ const r=el("div","row"),l=el("label","",lab),s=el("input"),o=el("output");
+ s.type="range";if(log){s.min=0;s.max=1000;s.step=1}else{s.min=min;s.max=max;s.step=step}
+ const tp=v=>log?Math.round(1000*Math.log(v/min)/Math.log(max/min)):v,fp=q=>log?min*Math.pow(max/min,q/1000):+q;
+ s.value=tp(P[k]);o.textContent=fmt(P[k]);
+ s.oninput=()=>{P[k]=qz(k,fp(s.value));o.textContent=fmt(P[k]);sched()};
+ s.onchange=flush;r.append(l,s,o);p.append(r);
+}
+function pick(p,lab,opts,k){
+ const r=el("div","row"),l=el("label","",lab),s=el("select");
+ opts.forEach(([v,t])=>{const o=el("option","",t);o.value=v;s.append(o)});s.value=P[k];
+ s.onchange=()=>{P[k]=+s.value;sched();flush();render()};r.append(l,s);p.append(r);
+}
+function tog(p,lab,k){
+ const r=el("div","row"),l=el("label","",lab),b=el("button","tg"+(P[k]>.5?" on":""),P[k]>.5?"ON":"OFF");
+ b.onclick=()=>{P[k]=P[k]>.5?0:1;flush();render()};r.append(l,b);p.append(r);
+}
+function render(){
+ $("tabs").innerHTML="";
+ [["s","OUT 1 · SUB (L)"],["h","OUT 2 · MID/HI (R)"]].forEach(([c,t])=>{const b=el("button",c==ch?"on":"",t);b.onclick=()=>{ch=c;render()};$("tabs").append(b)});
+ document.querySelectorAll("#mode button").forEach(b=>b.className=(+b.dataset.m==P.xbyp)?"on":"");
+ $("chips").innerHTML="";
+ for(let i=1;i<=6;i++){const e=el("button","chip"+(i==bi?" on":"")+(P[ch+i+"g"]?"":" dim"),i);e.style.setProperty("--c",COL[i-1]);e.onclick=()=>{bi=i;render()};$("chips").append(e)}
+ const E=$("bed");E.innerHTML="";const k=ch+bi;
+ ctl(E,"Frekuensi",k+"f",20,20000,1,hz,1);ctl(E,"Gain",k+"g",-15,15,.5,db);ctl(E,"Q",k+"q",.3,16,.1,v=>v.toFixed(1),1);
+ const rb=el("button","","Reset band");rb.onclick=()=>{P[k+"g"]=0;P[k+"q"]=1;P[k+"f"]=DEFS[k+"f"];flush();render()};E.append(rb);
+ const X=$("xo");X.innerHTML="";
+ pick(X,"Slope",[[1,"12 dB/okt"],[2,"24 dB/okt (LR4)"],[3,"48 dB/okt (LR8)"]],"slp");
+ ctl(X,"Crossover","fc",40,500,1,hz,1);
+ const D=$("dyn");D.innerHTML="";$("dh").textContent=ch=="s"?"Output 1 · Sub":"Output 2 · Mid/High";
+ if(ch=="s")ctl(D,"HPF proteksi","shpf",20,80,1,v=>v<=20.5?"Off":hz(v));else ctl(D,"LPF proteksi","hlpf",2000,20000,100,v=>v>=19999?"Off":hz(v),1);
+ ctl(D,"Gain",ch+"gain",-24,12,.5,db);ctl(D,"Delay",ch+"dly",0,20,.05,v=>v.toFixed(2)+" ms");
+ tog(D,"Polaritas balik",ch+"pol");ctl(D,"Limiter",ch+"lim",-24,0,.5,v=>v>-.01?"Off":db(v));
+}
+
+/* ---- grafik ---- */
+const cv=$("gr"),g=cv.getContext("2d");
+const fx=(f,w)=>w*Math.log(f/FMIN)/Math.log(FMAX/FMIN),dy=(d,h)=>h*(D1-d)/(D1-D0);
+function readC(){const s=getComputedStyle(document.documentElement),v=n=>s.getPropertyValue(n).trim();C={gr:v("--gr"),grid:v("--grid"),mu:v("--mu"),cv:v("--cv"),ac:v("--ac"),tx:v("--tx")}}
+matchMedia("(prefers-color-scheme:dark)").onchange=readC;
+function curve(c,W,H){g.beginPath();for(let x=0;x<=W;x+=2){const f=FMIN*Math.pow(FMAX/FMIN,x/W),y=dy(clamp(resp(c,f),D0,D1),H);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+function draw(){
+ const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,W=r.width,H=r.height;if(!W)return;
+ if(cv.width!=Math.round(W*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+ g.setTransform(d,0,0,d,0,0);g.fillStyle=C.gr;g.fillRect(0,0,W,H);
+ g.font="10px ui-monospace,monospace";g.lineWidth=1;g.strokeStyle=C.grid;g.fillStyle=C.mu;
+ [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(f=>{const x=fx(f,W);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();g.fillText(f>=1000?f/1000+"k":f,x+2,H-3)});
+ [12,0,-12,-24].forEach(v=>{const y=dy(v,H);g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();g.fillText(v,2,y-2)});
+ g.globalAlpha=.4;g.strokeStyle=C.mu;g.lineWidth=1.5;curve(ch=="s"?"h":"s",W,H);g.globalAlpha=1;
+ g.strokeStyle=C.cv;g.lineWidth=2.5;curve(ch,W,H);
+ if(P.xbyp<.5){const x=fx(P.fc,W);g.setLineDash([5,4]);g.strokeStyle=C.ac;g.lineWidth=1.5;g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();g.setLineDash([]);g.fillStyle=C.ac;g.fillText(hz(P.fc),x+3,12)}
+ g.textAlign="center";g.textBaseline="middle";g.font="bold 11px system-ui";
+ for(let i=1;i<=6;i++){const x=fx(P[ch+i+"f"],W),y=dy(P[ch+i+"g"],H);
+  g.beginPath();g.arc(x,y,11,0,7);g.globalAlpha=P[ch+i+"g"]?1:.4;g.fillStyle=COL[i-1];g.fill();
+  if(i==bi){g.lineWidth=2.5;g.strokeStyle=C.tx;g.stroke()}g.fillStyle="#000";g.fillText(i,x,y+.5);g.globalAlpha=1}
+ g.textAlign="start";g.textBaseline="alphabetic";
+}
+function loop(){draw();requestAnimationFrame(loop)}
+let drag=null;
+cv.onpointerdown=e=>{
+ const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=0,bd=32;
+ for(let i=1;i<=6;i++){const dd=Math.hypot(fx(P[ch+i+"f"],r.width)-x,dy(P[ch+i+"g"],r.height)-y);if(dd<bd){bd=dd;best=i}}
+ if(best){drag=best;bi=best;cv.setPointerCapture(e.pointerId);render()}
+ else if(P.xbyp<.5&&Math.abs(fx(P.fc,r.width)-x)<24){drag="fc";cv.setPointerCapture(e.pointerId)}
+};
+cv.onpointermove=e=>{
+ if(!drag)return;const r=cv.getBoundingClientRect(),f=FMIN*Math.pow(FMAX/FMIN,clamp((e.clientX-r.left)/r.width,0,1));
+ if(drag=="fc")P.fc=Math.round(clamp(f,40,500));
+ else{const k=ch+drag;P[k+"f"]=Math.round(clamp(f,20,20000));P[k+"g"]=clamp(Math.round((D1-(e.clientY-r.top)/r.height*(D1-D0))*2)/2,-15,15)}
+ render();sched();
+};
+cv.onpointerup=cv.onpointercancel=()=>{if(drag){drag=null;flush()}};
+
+/* ---- mode, preset ---- */
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{P.xbyp=+b.dataset.m;flush();render()});
+function fillPs(v){const s=$("ps");s.innerHTML="";[...Object.keys(PR),...Object.keys(USER)].forEach(n=>{const o=el("option","",n);o.value=n;s.append(o)});if(v)s.value=v}
+const sv=()=>{try{localStorage.setItem("dlms_user",JSON.stringify(USER))}catch(e){}};
+$("ps").onchange=e=>{const n=e.target.value;P={...DEFS,...(PR[n]||USER[n])};flush();render()};
+$("sv").onclick=()=>{const n=(prompt("Nama preset:")||"").trim();if(!n||PR[n])return;USER[n]={...P};sv();fillPs(n)};
+$("dl").onclick=()=>{const n=$("ps").value;if(!USER[n])return;delete USER[n];sv();fillPs()};
+$("rs").onclick=()=>{P={...DEFS};flush();render()};
+$("std").onclick=()=>{if(hasA)Android.openStandard()};
+
+readC();fillPs();render();loop();setSt(hasA?"Terhubung ke JamesDSP":"Pratinjau (di luar aplikasi)");
+</script>
+</body>
+</html>

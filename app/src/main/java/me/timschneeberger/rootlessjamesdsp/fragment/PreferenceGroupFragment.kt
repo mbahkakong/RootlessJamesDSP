@@ -185,7 +185,12 @@ class PreferenceGroupFragment : PreferenceFragmentCompat(), KoinComponent {
                 }
 
                 liveprogParams?.setOnPreferenceClickListener {
-                    val intent = Intent(requireContext(), LiveprogParamsActivity::class.java)
+                    val isDlms = eelParser.description?.startsWith("DLMS") == true
+                    val intent = Intent(
+                        requireContext(),
+                        if (isDlms) me.timschneeberger.rootlessjamesdsp.activity.DlmsActivity::class.java
+                        else LiveprogParamsActivity::class.java
+                    )
                     intent.putExtra(LiveprogParamsActivity.EXTRA_TARGET_FILE, FileLibraryPreference.createFullPathNullCompat(requireContext(), liveprogFile?.value))
                     startActivity(intent)
                     true

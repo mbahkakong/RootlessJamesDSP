@@ -1,0 +1,208 @@
+desc: DLMS Pro Crossover (L=Sub, R=Mid/High)
+//tags: crossover dlms
+//xbyp:0<0,1,1>Mode 0 Crossover 1 Stereo biasa
+//fc:100<40,500,1>Crossover Hz
+//slp:2<1,3,1>Slope 1=12 2=24 3=48 dB per oktaf
+//shpf:20<20,80,1>Sub HPF Hz 20=off
+//hlpf:20000<2000,20000,100>MidHigh LPF Hz 20000=off
+//sgain:0<-24,12,0.5>Sub gain dB
+//hgain:0<-24,12,0.5>MidHigh gain dB
+//sdly:0<0,20,0.05>Sub delay ms
+//hdly:0<0,20,0.05>MidHigh delay ms
+//spol:0<0,1,1>Sub polaritas balik
+//hpol:0<0,1,1>MidHigh polaritas balik
+//slim:0<-24,0,0.5>Sub limiter dB 0=off
+//hlim:0<-24,0,0.5>MidHigh limiter dB 0=off
+//s1f:40<20,20000,1>Sub PEQ1 freq Hz
+//s1g:0<-15,15,0.5>Sub PEQ1 gain dB
+//s1q:1<0.3,16,0.1>Sub PEQ1 Q
+//s2f:63<20,20000,1>Sub PEQ2 freq Hz
+//s2g:0<-15,15,0.5>Sub PEQ2 gain dB
+//s2q:1<0.3,16,0.1>Sub PEQ2 Q
+//s3f:80<20,20000,1>Sub PEQ3 freq Hz
+//s3g:0<-15,15,0.5>Sub PEQ3 gain dB
+//s3q:1<0.3,16,0.1>Sub PEQ3 Q
+//s4f:100<20,20000,1>Sub PEQ4 freq Hz
+//s4g:0<-15,15,0.5>Sub PEQ4 gain dB
+//s4q:1<0.3,16,0.1>Sub PEQ4 Q
+//s5f:160<20,20000,1>Sub PEQ5 freq Hz
+//s5g:0<-15,15,0.5>Sub PEQ5 gain dB
+//s5q:1<0.3,16,0.1>Sub PEQ5 Q
+//s6f:250<20,20000,1>Sub PEQ6 freq Hz
+//s6g:0<-15,15,0.5>Sub PEQ6 gain dB
+//s6q:1<0.3,16,0.1>Sub PEQ6 Q
+//h1f:200<20,20000,1>MidHigh PEQ1 freq Hz
+//h1g:0<-15,15,0.5>MidHigh PEQ1 gain dB
+//h1q:1<0.3,16,0.1>MidHigh PEQ1 Q
+//h2f:500<20,20000,1>MidHigh PEQ2 freq Hz
+//h2g:0<-15,15,0.5>MidHigh PEQ2 gain dB
+//h2q:1<0.3,16,0.1>MidHigh PEQ2 Q
+//h3f:1000<20,20000,1>MidHigh PEQ3 freq Hz
+//h3g:0<-15,15,0.5>MidHigh PEQ3 gain dB
+//h3q:1<0.3,16,0.1>MidHigh PEQ3 Q
+//h4f:2500<20,20000,1>MidHigh PEQ4 freq Hz
+//h4g:0<-15,15,0.5>MidHigh PEQ4 gain dB
+//h4q:1<0.3,16,0.1>MidHigh PEQ4 Q
+//h5f:6000<20,20000,1>MidHigh PEQ5 freq Hz
+//h5g:0<-15,15,0.5>MidHigh PEQ5 gain dB
+//h5q:1<0.3,16,0.1>MidHigh PEQ5 Q
+//h6f:12000<20,20000,1>MidHigh PEQ6 freq Hz
+//h6g:0<-15,15,0.5>MidHigh PEQ6 gain dB
+//h6q:1<0.3,16,0.1>MidHigh PEQ6 Q
+
+@init
+xbyp = 0;
+fc = 100;
+slp = 2;
+shpf = 20;
+hlpf = 20000;
+sgain = 0;
+hgain = 0;
+sdly = 0;
+hdly = 0;
+spol = 0;
+hpol = 0;
+slim = 0;
+hlim = 0;
+s1f = 40;
+s1g = 0;
+s1q = 1;
+s2f = 63;
+s2g = 0;
+s2q = 1;
+s3f = 80;
+s3g = 0;
+s3q = 1;
+s4f = 100;
+s4g = 0;
+s4q = 1;
+s5f = 160;
+s5g = 0;
+s5q = 1;
+s6f = 250;
+s6g = 0;
+s6q = 1;
+h1f = 200;
+h1g = 0;
+h1q = 1;
+h2f = 500;
+h2g = 0;
+h2q = 1;
+h3f = 1000;
+h3g = 0;
+h3q = 1;
+h4f = 2500;
+h4g = 0;
+h4q = 1;
+h5f = 6000;
+h5g = 0;
+h5q = 1;
+h6f = 12000;
+h6g = 0;
+h6q = 1;
+
+function bq(b,x)
+ local(y)
+ (
+  y=b[0]*x+b[1]*b[5]+b[2]*b[6]-b[3]*b[7]-b[4]*b[8];
+  b[6]=b[5]; b[5]=x; b[8]=b[7]; b[7]=y;
+  y;
+ );
+function setlp(b,f,q)
+ local(w,c,s,al,a0)
+ (
+  w=2*$pi*f/srate; c=cos(w); s=sin(w); al=s/(2*q); a0=1+al;
+  b[0]=(1-c)*0.5/a0; b[1]=(1-c)/a0; b[2]=b[0]; b[3]=-2*c/a0; b[4]=(1-al)/a0;
+ );
+function sethp(b,f,q)
+ local(w,c,s,al,a0)
+ (
+  w=2*$pi*f/srate; c=cos(w); s=sin(w); al=s/(2*q); a0=1+al;
+  b[0]=(1+c)*0.5/a0; b[1]=-(1+c)/a0; b[2]=b[0]; b[3]=-2*c/a0; b[4]=(1-al)/a0;
+ );
+function setpk(b,f,g,q)
+ local(w,c,s,al,a0,A)
+ (
+  A=10^(g/40); w=2*$pi*f/srate; c=cos(w); s=sin(w); al=s/(2*q); a0=1+al/A;
+  b[0]=(1+al*A)/a0; b[1]=-2*c/a0; b[2]=(1-al*A)/a0; b[3]=b[1]; b[4]=(1-al/A)/a0;
+ );
+function setid(b)
+ (
+  b[0]=1; b[1]=0; b[2]=0; b[3]=0; b[4]=0;
+ );
+
+nst = slp<1.5 ? 1 : (slp<2.5 ? 2 : 4);
+qa  = slp<1.5 ? 0.5 : (slp<2.5 ? 0.70710678 : 0.5412);
+qb  = slp<1.5 ? 0.5 : (slp<2.5 ? 0.70710678 : 1.3065);
+
+setlp(0,fc,qa); setlp(9,fc,qb); setlp(18,fc,qa); setlp(27,fc,qb);
+shpf>20.5 ? sethp(36,shpf,0.70710678) : setid(36);
+setpk(45,s1f,s1g,s1q);
+setpk(54,s2f,s2g,s2q);
+setpk(63,s3f,s3g,s3q);
+setpk(72,s4f,s4g,s4q);
+setpk(81,s5f,s5g,s5q);
+setpk(90,s6f,s6g,s6q);
+
+sethp(100,fc,qa); sethp(109,fc,qb); sethp(118,fc,qa); sethp(127,fc,qb);
+hlpf<19999 ? setlp(136,hlpf,0.70710678) : setid(136);
+setpk(145,h1f,h1g,h1q);
+setpk(154,h2f,h2g,h2q);
+setpk(163,h3f,h3g,h3q);
+setpk(172,h4f,h4g,h4q);
+setpk(181,h5f,h5g,h5q);
+setpk(190,h6f,h6g,h6q);
+
+gsub = 10^(sgain/20) * (spol>0.5 ? -1 : 1);
+ghi  = 10^(hgain/20) * (hpol>0.5 ? -1 : 1);
+
+NB = ceil(0.02*srate)+8;
+dS = floor(sdly*0.001*srate+0.5);
+dH = floor(hdly*0.001*srate+0.5);
+bS = 300; bH = 300+NB;
+wp = 0;
+
+len1 = slim<-0.01; th1 = 10^(slim/20); e1 = 1;
+len2 = hlim<-0.01; th2 = 10^(hlim/20); e2 = 1;
+rel = 1-exp(-1/(0.1*srate));
+
+@sample
+m=(spl0+spl1)*0.5;
+xbyp>0.5 ? (xa=spl0; xb=spl1) : (xa=m; xb=m);
+
+x=xa;
+xbyp<0.5 ? (
+  x=bq(0,x);
+  nst>1 ? (x=bq(9,x));
+  nst>2 ? (x=bq(18,x); x=bq(27,x));
+);
+x=bq(36,x);
+x=bq(45,x); x=bq(54,x); x=bq(63,x); x=bq(72,x); x=bq(81,x); x=bq(90,x);
+bS[wp]=x;
+rp=wp-dS; rp<0 ? (rp+=NB);
+o1=bS[rp]*gsub;
+len1 ? (
+  t=abs(o1); t=t>th1 ? th1/t : 1;
+  t<e1 ? (e1=t) : (e1=e1+(t-e1)*rel);
+  o1*=e1;
+);
+
+x=xb;
+xbyp<0.5 ? (
+  x=bq(100,x);
+  nst>1 ? (x=bq(109,x));
+  nst>2 ? (x=bq(118,x); x=bq(127,x));
+);
+x=bq(136,x);
+x=bq(145,x); x=bq(154,x); x=bq(163,x); x=bq(172,x); x=bq(181,x); x=bq(190,x);
+bH[wp]=x;
+rp=wp-dH; rp<0 ? (rp+=NB);
+o2=bH[rp]*ghi;
+len2 ? (
+  t=abs(o2); t=t>th2 ? th2/t : 1;
+  t<e2 ? (e2=t) : (e2=e2+(t-e2)*rel);
+  o2*=e2;
+);
+
+wp+=1; wp>=NB ? (wp=0);
+spl0=o1; spl1=o2;
