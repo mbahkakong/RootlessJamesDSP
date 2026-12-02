@@ -99,6 +99,16 @@ class DlmsActivity : BaseActivity() {
             }
         }
 
+        /** Preset buatan pengguna (disimpan di penyimpanan aplikasi). */
+        @JavascriptInterface
+        fun loadPresets(): String =
+            getSharedPreferences("dlms_ui", android.content.Context.MODE_PRIVATE).getString("presets", "{}") ?: "{}"
+
+        @JavascriptInterface
+        fun savePresets(json: String) {
+            getSharedPreferences("dlms_ui", android.content.Context.MODE_PRIVATE).edit().putString("presets", json).apply()
+        }
+
         @JavascriptInterface
         fun openStandard() {
             runOnUiThread {

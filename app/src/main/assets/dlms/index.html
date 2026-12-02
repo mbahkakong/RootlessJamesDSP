@@ -44,7 +44,8 @@ canvas{width:100%;aspect-ratio:1.65;display:block;border-radius:8px;touch-action
 <div class="pn"><h2 id="dh">Output</h2><div id="dyn"></div></div>
 <div class="pn"><h2>Preset</h2>
  <div class="row"><select id="ps"></select></div>
- <div class="row"><button id="sv">Simpan</button><button id="dl">Hapus</button><button id="rs">Reset</button></div></div>
+ <div class="row"><button id="sv">Simpan</button><button id="dl">Hapus</button><button id="rs">Reset</button></div>
+ <div class="row" id="nmrow" style="display:none"><input id="nm" type="text" maxlength="30" placeholder="Nama preset" style="flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit"><button id="ok" class="on">OK</button></div></div>
 <div class="lnk" id="std">Buka slider standar</div>
 
 <script>
@@ -60,7 +61,7 @@ const PR={"Default 100 Hz":{},"Sub 80 Hz":{fc:80},"Sub 120 Hz":{fc:120},"Stereo 
  "Sub boost +6 dB":{s1g:6,s1f:45},"Vokal jelas":{h3f:2500,h3g:3,h4f:4000,h4g:2,h1f:250,h1g:-3}};
 let P={...DEFS},ch="s",bi=1,tm=null,C={};
 const hasA=typeof Android!=="undefined";
-let USER={};try{USER=JSON.parse(localStorage.getItem("dlms_user")||"{}")}catch(e){}
+let USER={};try{USER=JSON.parse(hasA?Android.loadPresets():(localStorage.getItem("dlms_user")||"{}"))||{}}catch(e){USER={}}
 if(hasA){try{JSON.parse(Android.getState()).params.forEach(p=>{P[p.k]=p.v})}catch(e){}}
 
 const hz=v=>v>=1000?(v/1000).toFixed(2)+" kHz":v.toFixed(v<100?1:0)+" Hz",db=v=>(v>0?"+":"")+v.toFixed(1)+" dB";
@@ -174,9 +175,11 @@ cv.onpointerup=cv.onpointercancel=()=>{if(drag){drag=null;flush()}};
 /* ---- mode, preset ---- */
 document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{P.xbyp=+b.dataset.m;flush();render()});
 function fillPs(v){const s=$("ps");s.innerHTML="";[...Object.keys(PR),...Object.keys(USER)].forEach(n=>{const o=el("option","",n);o.value=n;s.append(o)});if(v)s.value=v}
-const sv=()=>{try{localStorage.setItem("dlms_user",JSON.stringify(USER))}catch(e){}};
+const sv=()=>{try{const j=JSON.stringify(USER);if(hasA)Android.savePresets(j);else localStorage.setItem("dlms_user",j)}catch(e){setSt("Gagal menyimpan: "+e)}};
 $("ps").onchange=e=>{const n=e.target.value;P={...DEFS,...(PR[n]||USER[n])};flush();render()};
-$("sv").onclick=()=>{const n=(prompt("Nama preset:")||"").trim();if(!n||PR[n])return;USER[n]={...P};sv();fillPs(n)};
+$("sv").onclick=()=>{$("nmrow").style.display="flex";$("nm").focus()};
+$("ok").onclick=()=>{const n=$("nm").value.trim();if(!n||PR[n]){setSt("Nama tidak valid atau sudah dipakai bawaan");return}
+ USER[n]={...P};sv();fillPs(n);$("nm").value="";$("nmrow").style.display="none";setSt("Preset tersimpan: "+n)};
 $("dl").onclick=()=>{const n=$("ps").value;if(!USER[n])return;delete USER[n];sv();fillPs()};
 $("rs").onclick=()=>{P={...DEFS};flush();render()};
 $("std").onclick=()=>{if(hasA)Android.openStandard()};
