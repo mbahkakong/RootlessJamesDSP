@@ -47,7 +47,7 @@ canvas{width:100%;aspect-ratio:1.65;display:block;border-radius:8px;touch-action
 .hint{color:var(--mu);font-size:12px;margin:4px 0}
 .btnrow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .cvw{overflow:auto;border:1px solid var(--bd);border-radius:8px;background:var(--gr);max-height:460px}
-#pb-svg{display:block}
+#pb-svg{display:block;touch-action:none}
 svg .b{fill:var(--pn);stroke:var(--bd);stroke-width:1.5}svg .b.sel{stroke:var(--ac);stroke-width:2.5}
 svg .tt{fill:var(--bd);cursor:grab;touch-action:none}svg .tt.io{fill:var(--ac);opacity:.55}
 svg .tx{fill:var(--tx);font:600 12px system-ui}svg .pl{fill:var(--mu);font:10px system-ui}
@@ -57,6 +57,47 @@ svg .wire{fill:none;stroke:var(--cv);stroke-width:2.5}svg .wire.sel{stroke:#e031
 svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
 #pb-pre{font-size:10px;overflow:auto;max-height:300px;background:var(--gr);padding:8px;border-radius:6px;white-space:pre;margin-top:8px}
 .apply.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+
+.hw,.rk{background:#17191d;color:#d8dbe0;border:1px solid #2c3036;border-radius:10px;padding:10px;margin-bottom:12px}
+.hwh,.rkh{display:flex;justify-content:space-between;align-items:center;font-weight:700;letter-spacing:.08em;font-size:12px;margin-bottom:8px;color:#e9ebee}
+.hwh small,.rkh small{color:#8b93a1;font-weight:400}
+.hdr{display:flex;gap:8px;align-items:center}
+.hdr .x{min-height:28px;padding:2px 8px;font-size:11px;background:#23262b;color:#d8dbe0;border-color:#363b42}
+.led{width:9px;height:9px;border-radius:50%;background:#3a1010;display:inline-block;box-shadow:inset 0 0 2px #000}
+.led.lit{background:#34d058;box-shadow:0 0 6px #34d058}
+.strips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.strip{background:#1e2126;border:1px solid #2c3036;border-radius:8px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.eqb{border:1px solid #3a3f47;border-radius:6px;padding:2px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:#15171a;width:94%}
+.eqt{font-size:10px;font-weight:700;letter-spacing:.1em;color:#cfd3da}
+.kb{display:flex;flex-direction:column;align-items:center;gap:1px;touch-action:none;user-select:none}
+.kl{font-size:9px;letter-spacing:.06em;color:#aab1bb;text-transform:uppercase;font-weight:600;text-align:center}
+.kv{font-size:10px;color:#ffcf6b;min-height:14px;cursor:text}
+.kin{width:56px;font-size:11px;padding:1px 2px;border-radius:4px;border:1px solid #555;background:#0c0d0f;color:#ffcf6b}
+.plate{width:92%;text-align:center;background:#d9dce1;color:#15171a;font-weight:800;font-size:11px;border-radius:3px;padding:2px 0;letter-spacing:.06em}
+.plate.wide{width:100%;margin-bottom:6px;font-size:10px}
+.hb{background:#262a30;color:#cfd3da;border:1px solid #3a3f47;border-radius:5px;padding:4px 8px;min-height:30px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.hb.lit{background:#ffa94d;color:#111;border-color:#ffa94d;box-shadow:0 0 6px rgba(255,169,77,.5)}
+.hb.red.lit{background:#ff3b30;color:#fff;border-color:#ff3b30;box-shadow:0 0 6px rgba(255,59,48,.5)}
+.mst{display:grid;grid-template-columns:7fr 2.4fr;gap:8px;margin-top:10px}
+.geq,.mnf{background:#1e2126;border:1px solid #2c3036;border-radius:8px;padding:6px}
+.gfs{display:flex;justify-content:space-around;gap:2px}
+.fd{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:30px}
+.fdt{position:relative;width:26px;touch-action:none;cursor:pointer}
+.fdl{position:absolute;left:12px;width:2px;top:0;bottom:0;background:#0b0c0e;border-radius:1px}
+.fdc{position:absolute;left:0;width:26px;height:20px;border-radius:3px;background:linear-gradient(#5d636c,#2a2d32);border:1px solid #777}
+.fdc::after{content:"";position:absolute;left:3px;right:3px;top:9px;height:2px;background:#fff}
+.ft{position:absolute;right:28px;font-size:8px;color:#7d8591}
+.fv{font-size:9px;color:#ffcf6b;cursor:text;min-height:12px}
+.fl{font-size:9px;color:#aab1bb}
+.krow{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;gap:10px;margin:4px 0}
+.sg{display:flex;align-items:center;gap:4px;margin:6px 0;flex-wrap:wrap}
+.sg .kl{flex:0 0 96px;text-align:left}
+.sw2{display:flex;gap:6px}
+.lcd{background:#07090a;border:1px solid #2a2f35;border-radius:4px;color:#ffb84d;padding:5px 8px;font-size:12px;margin:4px 0;text-shadow:0 0 4px rgba(255,154,0,.4)}
+.pcv{width:100%;aspect-ratio:2.1;display:block;border-radius:6px;touch-action:none;background:#0a0c0e;margin:4px 0}
+.rk .chips{display:flex;gap:6px;margin:6px 0}
+.rk .chip{flex:1;border:2px solid var(--c);background:#1c1f24;color:#e6e9ee;font-weight:700;padding:5px 0;min-height:30px}
+.rk .chip.on{background:var(--c);color:#000}.rk .chip.dim{opacity:.5}
 </style>
 </head>
 <body>
@@ -91,11 +132,11 @@ svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
 
 <section id="pg-pb" class="page" hidden>
  <div class="pn"><h2>Patchbay</h2>
-  <p class="hint">Ketuk port kanan (keluar), lalu port kiri (masuk) untuk menyambung. Geser judul modul untuk memindah. Ketuk kabel lalu tekan Hapus untuk melepas. Port masuk boleh menerima beberapa kabel (dijumlahkan).</p>
+  <p class="hint">Ketuk port kanan (keluar), lalu port kiri (masuk) untuk menyambung. Geser modul untuk memindah, geser area kosong untuk menggulung kanvas, tombol Rapikan menata otomatis. Ketuk kabel lalu tekan Hapus untuk melepas. Port masuk boleh menerima beberapa kabel (dijumlahkan).</p>
   <div class="row"><select id="pb-tpl"></select><button id="pb-load">Muat template</button></div>
   <div class="btnrow" id="pb-pal"></div>
   <div class="cvw"><svg id="pb-svg" width="900" height="560" viewBox="0 0 900 560"></svg></div>
-  <div class="btnrow"><button id="pb-del">Hapus pilihan</button><button class="apply">Terapkan perubahan</button><button id="pb-src">Lihat skrip</button></div>
+  <div class="btnrow"><button id="pb-del">Hapus pilihan</button><button id="pb-lay">Rapikan</button><button class="apply">Terapkan perubahan</button><button id="pb-src">Lihat skrip</button></div>
   <pre id="pb-pre" hidden></pre></div>
  <div id="pb-insp"></div>
 </section>

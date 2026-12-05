@@ -34,3 +34,14 @@ Isi paket ini (timpa ke fork kamu, path sama persis):
 
 Catatan: Patchbay menulis ulang skrip aktif. Untuk kembali ke Crossover, tekan
 "Aktifkan template crossover" di halaman Crossover.
+
+## Pembaruan: tampilan hardware
+- Mixer 4CH: panel bergaya mixer hardware (TRIM, EQ HIGH/MID/LOW, PAN/BAL, MUTE, LEVEL,
+  7-band graphic EQ, fader MAIN L/R). Ketuk angka di bawah knob/fader untuk mengetik nilai.
+- Aksesoris: PEQ digital (grafik + node), filter, crossover, gain, delay, limiter dengan knob dan tombol.
+- Patchbay: modul bisa digeser dengan jari, geser area kosong untuk menggulung kanvas,
+  tombol Rapikan menata otomatis, modul baru ditaruh di posisi kosong.
+
+## Build hanya arm64-v8a
+app/build.gradle.kts diubah: ABI hanya arm64-v8a dan APK universal dimatikan.
+Hasil build: satu APK "...arm64-v8a-release.apk" (build jauh lebih cepat).
