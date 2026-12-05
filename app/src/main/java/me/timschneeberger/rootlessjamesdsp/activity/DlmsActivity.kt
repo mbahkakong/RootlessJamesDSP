@@ -109,6 +109,38 @@ class DlmsActivity : BaseActivity() {
             getSharedPreferences("dlms_ui", android.content.Context.MODE_PRIVATE).edit().putString("presets", json).apply()
         }
 
+        /** Isi file skrip yang sedang aktif. */
+        @JavascriptInterface
+        fun readScript(): String = try { java.io.File(path).readText() } catch (e: Exception) { "" }
+
+        /** Baca file bawaan dari assets (mis. Liveprog/dlms_pro.eel). */
+        @JavascriptInterface
+        fun readAsset(name: String): String =
+            try { assets.open(name).bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+
+        /** Tulis ulang skrip aktif lalu reload DSP satu kali. */
+        @JavascriptInterface
+        fun writeScript(text: String): Boolean {
+            return try {
+                java.io.File(path).writeText(text)
+                eelParser.load(path, true)
+                runOnUiThread { this@DlmsActivity.sendLocalBroadcast(Intent(Constants.ACTION_SERVICE_RELOAD_LIVEPROG)) }
+                true
+            } catch (ex: Exception) {
+                Timber.e(ex, "DLMS writeScript failed")
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun loadStore(key: String): String =
+            getSharedPreferences("dlms_ui", android.content.Context.MODE_PRIVATE).getString("store_$key", "") ?: ""
+
+        @JavascriptInterface
+        fun saveStore(key: String, json: String) {
+            getSharedPreferences("dlms_ui", android.content.Context.MODE_PRIVATE).edit().putString("store_$key", json).apply()
+        }
+
         @JavascriptInterface
         fun openStandard() {
             runOnUiThread {

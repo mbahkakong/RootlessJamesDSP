@@ -3,7 +3,8 @@
 Isi paket ini (timpa ke fork kamu, path sama persis):
 
 - app/src/main/assets/Liveprog/dlms_pro.eel      skrip crossover + 6 band PEQ per output
-- app/src/main/assets/dlms/index.html            tampilan DLMS (WebView)
+- app/src/main/assets/dlms/index.html            shell + menu hamburger + halaman Crossover (WebView)
+- app/src/main/assets/dlms/patch.js              Patchbay, Mixer, Aksesoris (graf modul -> skrip Liveprog)
 - app/src/main/java/.../activity/DlmsActivity.kt layar baru + jembatan ke skrip
 - app/src/main/java/.../fragment/PreferenceGroupFragment.kt   (diubah: tombol Parameter membuka DlmsActivity untuk skrip berawalan "DLMS")
 - app/src/main/AndroidManifest.xml               (diubah: daftarkan DlmsActivity)
@@ -23,3 +24,13 @@ Isi paket ini (timpa ke fork kamu, path sama persis):
 4. Unduh artifact JamesDSP-DLMS-apk, ambil APK universal.
 5. Uninstall JamesDSP lama (james.dsp), pasang APK baru, restart aplikasi musik.
 6. Liveprog > pilih "DLMS Pro Crossover" > Parameter skrip tambahan.
+
+## Menu (hamburger kiri atas)
+- Crossover : tampilan DLMS 2-way (template dlms_pro.eel)
+- Mixer     : modul mixer 4 kanal (gain + mute)
+- Patchbay  : kanvas kabel; sambungan kabel menjadi skrip yang benar-benar diproses
+- Aksesoris : PEQ 6 band, filter HPF/LPF, crossover, gain, delay, limiter
+- Slider standar : layar parameter bawaan JamesDSP
+
+Catatan: Patchbay menulis ulang skrip aktif. Untuk kembali ke Crossover, tekan
+"Aktifkan template crossover" di halaman Crossover.

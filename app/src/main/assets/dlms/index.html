@@ -32,12 +32,47 @@ canvas{width:100%;aspect-ratio:1.65;display:block;border-radius:8px;touch-action
 .chip{flex:1;border:2px solid var(--c);font-weight:700;padding:6px 0}
 .chip.on{background:var(--c);color:#000}.chip.dim{opacity:.45}
 .lnk{font-size:12px;color:var(--mu);text-align:center;text-decoration:underline;margin:4px 0 16px}
+
+.top{display:flex;align-items:center;gap:10px;margin:2px 0 8px}
+.top h1{font-size:18px;margin:0;flex:0 0 auto;letter-spacing:.03em}
+#hb{font-size:20px;padding:2px 12px;min-height:40px;line-height:1}
+#st{margin-left:auto;font-size:11px;color:var(--mu);text-align:right;max-width:52%;margin-bottom:0}
+.dr{position:fixed;inset:0;z-index:20;pointer-events:none}
+.dr .scr{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;transition:opacity .2s}
+.dr .drp{position:absolute;top:0;bottom:0;left:0;width:270px;max-width:80%;background:var(--pn);border-right:1px solid var(--bd);transform:translateX(-100%);transition:transform .2s;padding:calc(14px + env(safe-area-inset-top,0px)) 12px 12px;display:flex;flex-direction:column;gap:8px;z-index:1}
+.dr.open{pointer-events:auto}.dr.open .scr{opacity:1}.dr.open .drp{transform:none}
+.drp button{text-align:left;padding:12px}
+.drh{font-weight:700;letter-spacing:.04em;margin-bottom:6px}.drh small{display:block;font-size:10px;color:var(--mu);font-weight:400;text-transform:uppercase}
+.page[hidden]{display:none}
+.hint{color:var(--mu);font-size:12px;margin:4px 0}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.cvw{overflow:auto;border:1px solid var(--bd);border-radius:8px;background:var(--gr);max-height:460px}
+#pb-svg{display:block}
+svg .b{fill:var(--pn);stroke:var(--bd);stroke-width:1.5}svg .b.sel{stroke:var(--ac);stroke-width:2.5}
+svg .tt{fill:var(--bd);cursor:grab;touch-action:none}svg .tt.io{fill:var(--ac);opacity:.55}
+svg .tx{fill:var(--tx);font:600 12px system-ui}svg .pl{fill:var(--mu);font:10px system-ui}
+svg .pt{fill:var(--gr);stroke:var(--mu);stroke-width:2}svg .pt.o{fill:var(--mu)}svg .pt.pend{fill:var(--ac);stroke:var(--ac)}
+svg .ph{fill:transparent;cursor:pointer}
+svg .wire{fill:none;stroke:var(--cv);stroke-width:2.5}svg .wire.sel{stroke:#e03131;stroke-width:4}
+svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+#pb-pre{font-size:10px;overflow:auto;max-height:300px;background:var(--gr);padding:8px;border-radius:6px;white-space:pre;margin-top:8px}
+.apply.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
 </style>
 </head>
 <body>
-<header><h1>DLMS PRO<small>Liveprog controller</small></h1>
-<div class="seg" id="mode"><button data-m="0">XOVER</button><button data-m="1">STEREO</button></div></header>
-<div id="st" class="v">Memuat…</div>
+<div class="top"><button id="hb" aria-label="Menu">☰</button><h1 id="ttl">Crossover</h1><div id="st" class="v">Memuat…</div></div>
+<div class="dr" id="dr"><div class="drp">
+ <div class="drh">DLMS PRO<small>Audio toolkit</small></div>
+ <button data-pg="xo">🎚️ Crossover</button>
+ <button data-pg="mix">🎛️ Mixer</button>
+ <button data-pg="pb">🔌 Patchbay (kabel)</button>
+ <button data-pg="acc">🧰 Aksesoris</button>
+ <button id="std">⚙️ Slider standar</button>
+</div><div class="scr" id="scr"></div></div>
+
+<section id="pg-xo" class="page">
+<div class="pn" id="xo-warn" hidden><h2>Mode Patchbay aktif</h2><p class="hint">Skrip yang aktif sekarang dibuat dari Patchbay, jadi halaman ini belum terhubung.</p><button id="xo-tpl" class="on">Aktifkan template crossover</button></div>
+<div class="pn"><div class="row"><label>Mode</label><div class="seg" id="mode"><button data-m="0">XOVER</button><button data-m="1">STEREO</button></div></div></div>
 <div class="tabs" id="tabs"></div>
 <div class="pn"><h2>Parametric EQ · 6 band</h2><canvas id="gr"></canvas><div class="chips" id="chips"></div><div id="bed"></div></div>
 <div class="pn"><h2>Crossover</h2><div id="xo"></div></div>
@@ -46,7 +81,30 @@ canvas{width:100%;aspect-ratio:1.65;display:block;border-radius:8px;touch-action
  <div class="row"><select id="ps"></select></div>
  <div class="row"><button id="sv">Simpan</button><button id="dl">Hapus</button><button id="rs">Reset</button></div>
  <div class="row" id="nmrow" style="display:none"><input id="nm" type="text" maxlength="30" placeholder="Nama preset" style="flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit"><button id="ok" class="on">OK</button></div></div>
-<div class="lnk" id="std">Buka slider standar</div>
+</section>
+
+<section id="pg-mix" class="page" hidden>
+ <div class="pn"><h2>Mixer</h2><p class="hint">Menjumlahkan beberapa jalur olahan dengan gain dan mute per kanal. Tambahkan di sini, sambungkan kabelnya di Patchbay.</p>
+  <div class="btnrow" id="mx-add"></div><button class="apply">Terapkan perubahan</button></div>
+ <div id="mx-list"></div>
+</section>
+
+<section id="pg-pb" class="page" hidden>
+ <div class="pn"><h2>Patchbay</h2>
+  <p class="hint">Ketuk port kanan (keluar), lalu port kiri (masuk) untuk menyambung. Geser judul modul untuk memindah. Ketuk kabel lalu tekan Hapus untuk melepas. Port masuk boleh menerima beberapa kabel (dijumlahkan).</p>
+  <div class="row"><select id="pb-tpl"></select><button id="pb-load">Muat template</button></div>
+  <div class="btnrow" id="pb-pal"></div>
+  <div class="cvw"><svg id="pb-svg" width="900" height="560" viewBox="0 0 900 560"></svg></div>
+  <div class="btnrow"><button id="pb-del">Hapus pilihan</button><button class="apply">Terapkan perubahan</button><button id="pb-src">Lihat skrip</button></div>
+  <pre id="pb-pre" hidden></pre></div>
+ <div id="pb-insp"></div>
+</section>
+
+<section id="pg-acc" class="page" hidden>
+ <div class="pn"><h2>Aksesoris</h2><p class="hint">PEQ, filter, crossover, gain, delay, dan limiter tambahan. Tambahkan di sini, sambungkan di Patchbay.</p>
+  <div class="btnrow" id="ac-add"></div><button class="apply">Terapkan perubahan</button></div>
+ <div id="ac-list"></div>
+</section>
 
 <script>
 const $=id=>document.getElementById(id),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -62,7 +120,7 @@ const PR={"Default 100 Hz":{},"Sub 80 Hz":{fc:80},"Sub 120 Hz":{fc:120},"Stereo 
 let P={...DEFS},ch="s",bi=1,tm=null,C={};
 const hasA=typeof Android!=="undefined";
 let USER={};try{USER=JSON.parse(hasA?Android.loadPresets():(localStorage.getItem("dlms_user")||"{}"))||{}}catch(e){USER={}}
-if(hasA){try{JSON.parse(Android.getState()).params.forEach(p=>{P[p.k]=p.v})}catch(e){}}
+if(hasA){try{JSON.parse(Android.getState()).params.forEach(p=>{if(p.k in DEFS)P[p.k]=p.v})}catch(e){}}
 
 const hz=v=>v>=1000?(v/1000).toFixed(2)+" kHz":v.toFixed(v<100?1:0)+" Hz",db=v=>(v>0?"+":"")+v.toFixed(1)+" dB";
 function qz(k,v){
@@ -184,7 +242,28 @@ $("dl").onclick=()=>{const n=$("ps").value;if(!USER[n])return;delete USER[n];sv(
 $("rs").onclick=()=>{P={...DEFS};flush();render()};
 $("std").onclick=()=>{if(hasA)Android.openStandard()};
 
-readC();fillPs();render();loop();setSt(hasA?"Terhubung ke JamesDSP":"Pratinjau (di luar aplikasi)");
+function tplCheck(){
+ if(!hasA)return;let ok=true;
+ try{ok=JSON.parse(Android.getState()).params.some(p=>p.k=="xbyp")}catch(e){}
+ $("xo-warn").hidden=ok;
+ if(ok){try{JSON.parse(Android.getState()).params.forEach(p=>{if(p.k in DEFS)P[p.k]=p.v});render()}catch(e){}}
+}
+$("xo-tpl").onclick=()=>{
+ try{if(Android.writeScript(Android.readAsset("Liveprog/dlms_pro.eel"))){tplCheck();setSt("Template crossover aktif ✓")}else setSt("Gagal menulis skrip")}catch(e){setSt("Gagal: "+e)}
+};
+const TITLES={xo:"Crossover",mix:"Mixer",pb:"Patchbay",acc:"Aksesoris"};
+function show(p){
+ document.querySelectorAll(".page").forEach(s=>s.hidden=s.id!="pg-"+p);
+ document.querySelectorAll(".drp button[data-pg]").forEach(b=>b.className=b.dataset.pg==p?"on":"");
+ $("ttl").textContent=TITLES[p];$("dr").classList.remove("open");
+ if(p=="xo")tplCheck();
+ if(window.PB)PB.enter(p);
+}
+$("hb").onclick=()=>$("dr").classList.add("open");
+$("scr").onclick=()=>$("dr").classList.remove("open");
+document.querySelectorAll(".drp button[data-pg]").forEach(b=>b.onclick=()=>show(b.dataset.pg));
+readC();fillPs();render();loop();setSt(hasA?"Terhubung ke JamesDSP":"Pratinjau (di luar aplikasi)");show("xo");
 </script>
+<script src="patch.js"></script>
 </body>
 </html>
