@@ -43,5 +43,5 @@ Catatan: Patchbay menulis ulang skrip aktif. Untuk kembali ke Crossover, tekan
   tombol Rapikan menata otomatis, modul baru ditaruh di posisi kosong.
 
 ## Build hanya arm64-v8a
-app/build.gradle.kts diubah: ABI hanya arm64-v8a dan APK universal dimatikan.
-Hasil build: satu APK "...arm64-v8a-release.apk" (build jauh lebih cepat).
+app/build.gradle.kts diubah: ndk.abiFilters hanya arm64-v8a dan ABI split dimatikan
+(Gradle menolak abiFilters + splits dengan satu ABI yang sama). Hasil: satu APK saja, build lebih cepat.

@@ -122,12 +122,10 @@ android {
     }
 
     // Export multiple CPU architecture split apks
+    // ABI split dimatikan: hanya arm64-v8a lewat ndk.abiFilters (satu APK)
     splits {
         abi {
-            isEnable = true
-            reset()
-            include(*SUPPORTED_ABIS.toTypedArray())
-            isUniversalApk = false
+            isEnable = false
         }
     }
 
