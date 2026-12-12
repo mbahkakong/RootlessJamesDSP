@@ -4,7 +4,9 @@
 const NS="http://www.w3.org/2000/svg",W=140;
 const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
 const F6=[60,150,400,1000,3000,10000];
-const peqP=()=>{const a=[];for(let i=1;i<=6;i++)a.push({k:"f"+i,l:"Band "+i+" freq Hz",d:F6[i-1],min:20,max:20000,step:1,log:1,u:"hz"},{k:"g"+i,l:"Band "+i+" gain dB",d:0,min:-15,max:15,step:.5,u:"db"},{k:"q"+i,l:"Band "+i+" Q",d:1,min:.3,max:16,step:.1,log:1});return a};
+const peqP=()=>{const a=[];for(let i=1;i<=6;i++)a.push({k:"f"+i,l:"Band "+i+" freq Hz",d:F6[i-1],min:20,max:20000,step:1,log:1,u:"hz"},{k:"g"+i,l:"Band "+i+" gain dB",d:0,min:-15,max:15,step:.5,u:"db"},{k:"q"+i,l:"Band "+i+" Q",d:1,min:.3,max:16,step:.1,log:1},{k:"t"+i,l:"Band "+i+" tipe 0=bell 1=lowshelf 2=highshelf",d:0,min:0,max:2,step:1});return a};
+const GQ=[25,40,63,100,160,250,400,630,1000,1600,2500,4000,6300,10000,16000];
+const matP=()=>{const a=[];for(let i=1;i<=4;i++)for(let o=1;o<=2;o++)a.push({k:"g"+i+o,l:"Masuk "+i+" ke keluar "+o+" dB",d:i==o?0:-60,min:-60,max:12,step:.5,u:"db"});return a};
 const mixP=()=>{const a=[];for(let i=1;i<=4;i++)a.push({k:"g"+i,l:"Kanal "+i+" gain dB",d:0,min:-40,max:12,step:.5,u:"db"},{k:"m"+i,l:"Kanal "+i+" mute",d:0,min:0,max:1,step:1,u:"tg"});return a};
 const SCH={
  in_l:{t:"Input L",ins:[],outs:["out"],io:1,p:[]},
@@ -21,7 +23,7 @@ const SCH={
  peq:{t:"PEQ",ins:["in"],outs:["out"],cat:"acc",p:peqP()},
  gain:{t:"Gain",ins:["in"],outs:["out"],cat:"acc",p:[
   {k:"g",l:"Gain dB",d:0,min:-40,max:12,step:.5,u:"db"},{k:"p",l:"Polaritas balik",d:0,min:0,max:1,step:1,u:"tg"},{k:"m",l:"Mute",d:0,min:0,max:1,step:1,u:"tg"}]},
- delay:{t:"Delay",ins:["in"],outs:["out"],cat:"acc",p:[{k:"ms",l:"Delay ms",d:0,min:0,max:20,step:.05}]},
+ delay:{t:"Delay",ins:["in"],outs:["out"],cat:"acc",p:[{k:"ms",l:"Delay ms",d:0,min:0,max:100,step:.05}]},
  limiter:{t:"Limiter",ins:["in"],outs:["out"],cat:"acc",p:[{k:"t",l:"Threshold dB 0=off",d:0,min:-24,max:0,step:.5,u:"db"}]}
 };
 const mix4P=()=>{const a=[],nm=["CH1","CH2","CH3/4"];
@@ -36,7 +38,15 @@ const mix4P=()=>{const a=[],nm=["CH1","CH2","CH3/4"];
  [63,160,400,1000,2500,6300,16000].forEach((f,i)=>a.push({k:"e"+(i+1),l:"GEQ "+f+" Hz dB",d:0,min:-12,max:12,step:.5,u:"db"}));
  a.push({k:"ml",l:"Main L dB",d:0,min:-60,max:10,step:.5,u:"db"},{k:"mr",l:"Main R dB",d:0,min:-60,max:10,step:.5,u:"db"});return a};
 SCH.mix4={t:"Mixer 4CH",ins:["1","2","3","4"],outs:["L","R"],cat:"mix",p:mix4P()};
-const ADD={mix:["mix4","mixer"],acc:["peq","filt","xover","gain","delay","limiter"],pb:["mix4","mixer","peq","filt","xover","gain","delay","limiter"]};
+SCH.geq={t:"GEQ 15 band",ins:["in"],outs:["out"],cat:"acc",p:GQ.map((f,i)=>({k:"b"+(i+1),l:"GEQ "+f+" Hz dB",d:0,min:-12,max:12,step:.5,u:"db"}))};
+SCH.comp={t:"Kompresor",ins:["in"],outs:["out"],cat:"acc",p:[
+ {k:"th",l:"Threshold dB",d:0,min:-40,max:0,step:.5,u:"db"},{k:"ra",l:"Ratio 1=off 20=limiter",d:4,min:1,max:20,step:.5},
+ {k:"at",l:"Attack ms",d:10,min:0.1,max:100,step:.1,log:1},{k:"re",l:"Release ms",d:200,min:10,max:2000,step:1,log:1},
+ {k:"mk",l:"Makeup dB",d:0,min:0,max:24,step:.5,u:"db"},{k:"md",l:"Detektor 0=peak 1=RMS",d:0,min:0,max:1,step:1},
+ {k:"rw",l:"RMS window ms",d:100,min:10,max:500,step:1,log:1}]};
+SCH.apf={t:"All-pass",ins:["in"],outs:["out"],cat:"acc",p:[{k:"f",l:"Frekuensi Hz",d:100,min:20,max:2000,step:1,log:1,u:"hz"},{k:"q",l:"Q",d:0.7,min:.3,max:4,step:.1}]};
+SCH.matrix={t:"Matrix 4x2",ins:["1","2","3","4"],outs:["1","2"],cat:"acc",p:matP()};
+const ADD={mix:["mix4","mixer"],acc:["peq","geq","filt","xover","gain","delay","comp","limiter","apf","matrix"],pb:["mix4","mixer","peq","geq","filt","xover","gain","delay","comp","limiter","apf","matrix"]};
 const r3=v=>+(+v).toFixed(3);
 
 /* ---------- graf ---------- */
@@ -53,6 +63,13 @@ const TPL={
   ed(G,6,"high",9,"in");ed(G,9,"out",10,"in");ed(G,10,"out",5,"in");return G},
  "Mixer 4CH: Input L/R ke strip 3/4":()=>{const G=mkG();io(G);G.nextId=7;nd(G,6,"mix4",230,20);
   ed(G,1,"out",6,"3");ed(G,2,"out",6,"4");ed(G,6,"L",4,"in");ed(G,6,"R",5,"in");return G},
+ "2-way lengkap (PEQ, delay, polaritas, kompresor)":()=>{const G=mkG();io(G);G.nextId=17;
+  nd(G,6,"peq",190,20);nd(G,7,"xover",370,20,{f:100,s:2});
+  nd(G,8,"filt",550,20,{hf:30,hs:2});nd(G,9,"peq",730,20);nd(G,10,"delay",910,20);nd(G,11,"gain",1090,20);nd(G,12,"comp",1270,20,{th:-6,ra:20,at:1,re:100});
+  nd(G,13,"peq",550,300);nd(G,14,"delay",730,300);nd(G,15,"gain",910,300);nd(G,16,"comp",1090,300,{th:-6,ra:20,at:1,re:100});
+  G.nodes.find(n=>n.id==4).x=1450;G.nodes.find(n=>n.id==5).x=1270;G.nodes.find(n=>n.id==5).y=300;
+  ed(G,3,"out",6,"in");ed(G,6,"out",7,"in");ed(G,7,"low",8,"in");ed(G,8,"out",9,"in");ed(G,9,"out",10,"in");ed(G,10,"out",11,"in");ed(G,11,"out",12,"in");ed(G,12,"out",4,"in");
+  ed(G,7,"high",13,"in");ed(G,13,"out",14,"in");ed(G,14,"out",15,"in");ed(G,15,"out",16,"in");ed(G,16,"out",5,"in");return G},
  "Stereo langsung":()=>{const G=mkG();io(G);ed(G,1,"out",4,"in");ed(G,2,"out",5,"in");return G},
  "Stereo + PEQ tiap sisi":()=>{const G=mkG();io(G);G.nextId=8;nd(G,6,"peq",300,20);nd(G,7,"peq",300,260);
   ed(G,1,"out",6,"in");ed(G,6,"out",4,"in");ed(G,2,"out",7,"in");ed(G,7,"out",5,"in");return G}
@@ -99,7 +116,7 @@ function gen(G){
    R.push(...strip("4",b+81),`${v("a")} *= ${v("k3")}; ${v("aR")} += ${v("a")}*${v("pr3")};`);
    for(let i=0;i<7;i++)R.push(`${v("aL")} = bq(${gb[0]+9*i}, ${v("aL")}); ${v("aR")} = bq(${gb[1]+9*i}, ${v("aR")});`);
    R.push(`${S(id,"L")} = ${v("aL")}*${v("mgl")};`,`${S(id,"R")} = ${v("aR")}*${v("mgr")};`);break}
-  case"peq":{const b=al(54);for(let i=1;i<=6;i++)NI.push(`setpk(${b+9*(i-1)}, ${v("f"+i)}, ${v("g"+i)}, ${v("q"+i)});`);
+  case"peq":{const b=al(54);for(let i=1;i<=6;i++){const x=b+9*(i-1),a=`${v("f"+i)}, ${v("g"+i)}`;NI.push(`${v("t"+i)}<0.5 ? setpk(${x}, ${v("f"+i)}, ${v("g"+i)}, ${v("q"+i)}) : (${v("t"+i)}<1.5 ? setls(${x}, ${a}) : sethsf(${x}, ${a}));`)}
    R.push(`${v("v")} = ${inx(n,"in")};`);for(let i=0;i<6;i++)R.push(`${v("v")} = bq(${b+9*i}, ${v("v")});`);
    R.push(`${S(id,"out")} = ${v("v")};`);break}
   case"filt":{const b=al(72);
@@ -115,8 +132,21 @@ function gen(G){
    [[ "low",0],["high",36]].forEach(([s,o])=>{R.push(`${v("s")}>1.5 ? (${S(id,s)} = bq(${b+o+9}, ${S(id,s)}));`,`${v("s")}>2.5 ? (${S(id,s)} = bq(${b+o+18}, ${S(id,s)}); ${S(id,s)} = bq(${b+o+27}, ${S(id,s)}));`)});break}
   case"gain":NI.push(`${v("gg")} = 10^(${v("g")}/20) * (${v("p")}>0.5 ? -1 : 1) * (${v("m")}>0.5 ? 0 : 1);`);
    R.push(`${S(id,"out")} = (${inx(n,"in")}) * ${v("gg")};`);break;
-  case"delay":{const b=al(2048);NI.push(`${v("d")} = min(floor(${v("ms")}*0.001*srate+0.5), 2040); ${v("buf")} = ${b};`);
-   R.push(`${v("buf")}[wp] = ${inx(n,"in")};`,`${v("rp")} = wp-${v("d")}; ${v("rp")}<0 ? (${v("rp")} += 2048);`,`${S(id,"out")} = ${v("buf")}[${v("rp")}];`);break}
+  case"delay":{const b=al(8192);NI.push(`${v("d")} = min(floor(${v("ms")}*0.001*srate+0.5), 8190); ${v("buf")} = ${b};`);
+   R.push(`${v("buf")}[wp] = ${inx(n,"in")};`,`${v("rp")} = wp-${v("d")}; ${v("rp")}<0 ? (${v("rp")} += 8192);`,`${S(id,"out")} = ${v("buf")}[${v("rp")}];`);break}
+  case"geq":{const b=al(135);GQ.forEach((f,i)=>NI.push(`setpk(${b+9*i}, ${f}, ${v("b"+(i+1))}, 2.1);`));
+   R.push(`${v("v")} = ${inx(n,"in")};`);GQ.forEach((f,i)=>R.push(`${v("v")} = bq(${b+9*i}, ${v("v")});`));R.push(`${S(id,"out")} = ${v("v")};`);break}
+  case"apf":{const b=al(9);NI.push(`setap(${b}, ${v("f")}, ${v("q")});`);R.push(`${S(id,"out")} = bq(${b}, ${inx(n,"in")});`);break}
+  case"comp":
+   NI.push(`${v("ka")} = 1-exp(-1/(${v("at")}*0.001*srate)); ${v("kr")} = 1-exp(-1/(${v("re")}*0.001*srate)); ${v("kw")} = 1-exp(-1/(${v("rw")}*0.001*srate)); ${v("sl")} = ${v("ra")}>=19.9 ? 1 : 1-1/${v("ra")}; ${v("ms")} = 0; ${v("gs")} = 0;`);
+   R.push(`${v("v")} = ${inx(n,"in")};`,`${v("ms")} += (${v("v")}*${v("v")} - ${v("ms")}) * ${v("kw")};`,
+    `${v("lv")} = ${v("md")}>0.5 ? sqrt(${v("ms")}) : abs(${v("v")});`,
+    `${v("ov")} = 20*log10(max(${v("lv")}, 0.000001)) - ${v("th")};`,
+    `${v("gr")} = ${v("ov")}>0 ? ${v("ov")}*${v("sl")} : 0;`,
+    `${v("gs")} += (${v("gr")} - ${v("gs")}) * (${v("gr")}>${v("gs")} ? ${v("ka")} : ${v("kr")});`,
+    `${S(id,"out")} = ${v("v")} * 10^((${v("mk")}-${v("gs")})/20);`);break;
+  case"matrix":for(let i=1;i<=4;i++)for(let o=1;o<=2;o++)NI.push(`${v("k"+i+o)} = ${v("g"+i+o)}<-59.5 ? 0 : 10^(${v("g"+i+o)}/20);`);
+   [1,2].forEach(o=>R.push(`${S(id,""+o)} = `+[1,2,3,4].map(i=>`(${inx(n,""+i)})*${v("k"+i+o)}`).join(" + ")+";"));break;
   case"limiter":NI.push(`${v("en")} = ${v("t")}<-0.01; ${v("th")} = 10^(${v("t")}/20); ${v("e")} = 1;`);
    R.push(`${v("v")} = ${inx(n,"in")};`,`${v("en")} ? (${v("a")} = abs(${v("v")}); ${v("a")} = ${v("a")}>${v("th")} ? ${v("th")}/${v("a")} : 1; ${v("a")}<${v("e")} ? (${v("e")} = ${v("a")}) : (${v("e")} = ${v("e")}+(${v("a")}-${v("e")})*rel); ${v("v")} *= ${v("e")});`,`${S(id,"out")} = ${v("v")};`);break;
   }});
@@ -153,6 +183,12 @@ function setpk(b,f,g,q)
   A=10^(g/40); w=2*$pi*f/srate; c=cos(w); s=sin(w); al=s/(2*q); a0=1+al/A;
   b[0]=(1+al*A)/a0; b[1]=-2*c/a0; b[2]=(1-al*A)/a0; b[3]=b[1]; b[4]=(1-al/A)/a0;
  );
+function setap(b,f,q)
+ local(w,c,s,al,a0)
+ (
+  w=2*$pi*f/srate; c=cos(w); s=sin(w); al=s/(2*q); a0=1+al;
+  b[0]=(1-al)/a0; b[1]=-2*c/a0; b[2]=(1+al)/a0; b[3]=-2*c/a0; b[4]=(1-al)/a0;
+ );
 function setls(b,f,g)
  local(A,w,c,s,sa,a0)
  (
@@ -177,7 +213,7 @@ ${NI.join("\n")}
 @sample
 inL = spl0; inR = spl1;
 ${R.join("\n")}
-wp += 1; wp >= 2048 ? (wp = 0);
+wp += 1; wp >= 8192 ? (wp = 0);
 `;
  return{text,warn:G.edges.some(e=>e.t[0]==4)&&G.edges.some(e=>e.t[0]==5)?"":"Ada output yang belum tersambung (akan senyap)."};
 }
@@ -292,7 +328,7 @@ function knob(par,o){
 }
 function fader(par,o){
  const H=o.h||120,CH=20,w=el("div","fd"),tr=el("div","fdt"),cap=el("div","fdc"),kv=el("div","fv v"),lb=el("div","fl",o.label||"");
- const mp=o.map;
+ const mp=o.map;if(o.sm)w.classList.add("sm");
  const fr=v=>{if(!mp)return (v-o.min)/(o.max-o.min);for(let i=1;i<mp.length;i++){if(v<=mp[i][1]||i==mp.length-1){const p0=mp[i-1][0],v0=mp[i-1][1],p1=mp[i][0],v1=mp[i][1];return p0+(clampv(v,v0,v1)-v0)/(v1-v0)*(p1-p0)}}};
  const vf=f=>{if(!mp)return o.min+f*(o.max-o.min);for(let i=1;i<mp.length;i++){if(f<=mp[i][0]||i==mp.length-1){const p0=mp[i-1][0],v0=mp[i-1][1],p1=mp[i][0],v1=mp[i][1];return v0+(clampv(f,p0,p1)-p0)/(p1-p0)*(v1-v0)}}};
  const q=v=>clampv(r3(Math.round(v/o.step)*o.step),o.min,o.max);
@@ -300,7 +336,7 @@ function fader(par,o){
  (o.ticks||[]).forEach(t=>{const x=el("span","ft",String(t));x.style.top=((1-fr(t))*(H-CH)+CH/2-5)+"px";tr.append(x)});
  tr.append(el("div","fdl"),cap);w.append(tr,kv,lb);
  const show=()=>{const v=o.get();cap.style.top=((1-clampv(fr(v),0,1))*(H-CH))+"px";kv.textContent=o.fmt?o.fmt(v):v};
- const setv=v=>{o.set(q(v));show()};
+ const setv=v=>{o.set(q(v));show();if(o.hint)o.hint(q(v))};
  let on=false;
  const at=e=>{const r=tr.getBoundingClientRect();return vf(clampv(1-(e.clientY-r.top-CH/2)/(H-CH),0,1))};
  tr.onpointerdown=e=>{on=true;tr.setPointerCapture(e.pointerId);setv(at(e));e.preventDefault()};
@@ -365,13 +401,14 @@ function peqUI(n){
   [20,50,100,200,500,1000,2000,5000,10000,20000].forEach(f=>{const x=fxp(f,Wd);g.beginPath();g.moveTo(x,0);g.lineTo(x,Hd);g.stroke();g.fillText(f>=1000?f/1000+"k":f,x+2,Hd-3)});
   [12,6,0,-6,-12].forEach(v=>{const y=dyp(v,Hd);g.strokeStyle=v==0?"#33404a":"#20262d";g.beginPath();g.moveTo(0,y);g.lineTo(Wd,y);g.stroke();g.fillText(v,2,y-2)});
   g.beginPath();g.strokeStyle="#ffa94d";g.lineWidth=2.2;
-  for(let x=0;x<=Wd;x+=2){const f=20*Math.pow(1000,x/Wd);let s=0;for(let i=1;i<=6;i++){const gg=n.p["g"+i];if(gg)s+=mag("pk",n.p["f"+i],n.p["q"+i],gg,f)}const y=dyp(clampv(s,D0,D1),Hd);x?g.lineTo(x,y):g.moveTo(x,y)}
+  for(let x=0;x<=Wd;x+=2){const f=20*Math.pow(1000,x/Wd);let s=0;for(let i=1;i<=6;i++){const gg=n.p["g"+i];if(gg){const ty=n.p["t"+i]||0;s+=mag(ty==1?"ls":ty==2?"hs":"pk",n.p["f"+i],n.p["q"+i],gg,f)}}const y=dyp(clampv(s,D0,D1),Hd);x?g.lineTo(x,y):g.moveTo(x,y)}
   g.stroke();
   g.textAlign="center";g.textBaseline="middle";g.font="bold 10px system-ui";
   for(let i=1;i<=6;i++){const x=fxp(n.p["f"+i],Wd),y=dyp(n.p["g"+i],Hd);g.beginPath();g.arc(x,y,10,0,7);g.globalAlpha=n.p["g"+i]?1:.45;g.fillStyle=COL6[i-1];g.fill();
    if(i==b()){g.lineWidth=2.4;g.strokeStyle="#fff";g.stroke()}g.fillStyle="#000";g.fillText(i,x,y+.5);g.globalAlpha=1}
  };
- const info=()=>{const i=b();lcd.textContent=`BAND ${i}  ${Math.round(n.p["f"+i])} Hz  ${dbf(n.p["g"+i])} dB  Q ${n.p["q"+i].toFixed(1)}`};
+ const TN=["BELL","L-SHELF","H-SHELF"];
+ const info=()=>{const i=b();lcd.textContent=`BAND ${i} ${TN[n.p["t"+i]||0]}  ${Math.round(n.p["f"+i])} Hz  ${dbf(n.p["g"+i])} dB  Q ${n.p["q"+i].toFixed(1)}`};
  const kns=()=>{
   kn.innerHTML="";chips.innerHTML="";const i=b();
   for(let j=1;j<=6;j++){const c=el("button","chip"+(j==i?" on":"")+(n.p["g"+j]?"":" dim"),j);c.style.setProperty("--c",COL6[j-1]);c.onclick=()=>{bandSel[n.id]=j;kns();info();draw()};chips.append(c)}
@@ -379,7 +416,8 @@ function peqUI(n){
   knob(kn,pk(n,"f"+i,{label:"FREQ",min:20,max:20000,step:1,log:1,ring:"#ffa94d",fmt:v=>hzf(v)+" Hz",set:v=>{n.p["f"+i]=v;up()}}));
   knob(kn,pk(n,"g"+i,{label:"GAIN",min:-15,max:15,step:.5,ring:"#ffa94d",fmt:v=>dbf(v)+" dB",set:v=>{n.p["g"+i]=v;up()}}));
   knob(kn,pk(n,"q"+i,{label:"Q",min:.3,max:16,step:.1,log:1,ring:"#ffa94d",fmt:v=>v.toFixed(1),set:v=>{n.p["q"+i]=v;up()}}));
-  const rb=el("button","hb","RESET");rb.onclick=()=>{n.p["g"+i]=0;n.p["q"+i]=1;changed(false);kns();info();draw()};kn.append(rb);
+  const rb=el("button","hb","RESET");rb.onclick=()=>{n.p["g"+i]=0;n.p["q"+i]=1;n.p["t"+i]=0;changed(false);kns();info();draw()};kn.append(rb);
+  segs(kn,"TIPE",[[0,"BELL"],[1,"L-SHELF"],[2,"H-SHELF"]],()=>n.p["t"+i]||0,v=>{n.p["t"+i]=v;info();draw()});
  };
  let dg=0;
  cv.onpointerdown=e=>{const rc=cv.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top;let best=0,bd=28;
@@ -407,6 +445,38 @@ function rackUI(n){
  if(n.type=="peq")return peqUI(n);
  const r=rackShell(n),b=r.querySelector(".rkb"),row=el("div","krow");b.append(row);
  const hzfm=v=>hzf(v)+" Hz",A="#ffa94d";
+ if(n.type=="delay"){
+  const lc=el("div","lcd v","");
+  const build=()=>{row.innerHTML="";lc.textContent=`${n.p.ms.toFixed(2)} ms  ≈  ${(n.p.ms*.343).toFixed(2)} m`;
+   knob(row,pk(n,"ms",{label:"DELAY",min:0,max:100,step:.05,ring:A,big:1,fmt:v=>v.toFixed(2)+" ms",set:v=>{n.p.ms=v;lc.textContent=`${v.toFixed(2)} ms  ≈  ${(v*.343).toFixed(2)} m`},commit:()=>{changed(false);build()}}));
+   knob(row,{label:"JARAK",min:0,max:34.3,step:.05,ring:"#4dabf7",big:1,fmt:v=>v.toFixed(2)+" m",get:()=>n.p.ms*.343,set:v=>{n.p.ms=r3(v/.343);lc.textContent=`${n.p.ms.toFixed(2)} ms  ≈  ${v.toFixed(2)} m`},commit:()=>{changed(false);build()}})};
+  build();b.append(lc,el("div","hint","Time alignment: sub dan mid/high atau delay tower. 1 ms ≈ 34,3 cm (suara 343 m/s)."));return r}
+ if(n.type=="geq"){
+  const lc=el("div","lcd v","15-BAND GEQ · ketuk atau geser fader");b.append(lc);
+  const fs=el("div","gfs g15"),LB=[25,40,63,100,160,250,400,630,"1k","1.6k","2.5k","4k","6.3k","10k","16k"];
+  GQ.forEach((f,i)=>fader(fs,pk(n,"b"+(i+1),{label:LB[i],min:-12,max:12,step:.5,h:116,sm:1,fmt:dbf,hint:v=>{lc.textContent=`${f} Hz   ${dbf(v)} dB`},ticks:i==0?[12,0,-12]:null})));
+  b.append(fs);const rz=el("button","hb","FLAT");rz.onclick=()=>{GQ.forEach((_,i)=>n.p["b"+(i+1)]=0);changed(false);lists()};b.append(rz);return r}
+ if(n.type=="comp"){
+  knob(row,pk(n,"th",{label:"THRESH",min:-40,max:0,step:.5,ring:A,fmt:v=>dbf(v)+" dB"}));
+  knob(row,pk(n,"ra",{label:"RATIO",min:1,max:20,step:.5,ring:A,fmt:v=>v>=20?"∞ : 1":v.toFixed(1)+" : 1"}));
+  knob(row,pk(n,"at",{label:"ATTACK",min:.1,max:100,step:.1,log:1,ring:A,fmt:v=>v.toFixed(1)+" ms"}));
+  knob(row,pk(n,"re",{label:"RELEASE",min:10,max:2000,step:1,log:1,ring:A,fmt:v=>Math.round(v)+" ms"}));
+  knob(row,pk(n,"mk",{label:"MAKEUP",min:0,max:24,step:.5,ring:A,fmt:v=>dbf(v)+" dB"}));
+  knob(row,pk(n,"rw",{label:"RMS WIN",min:10,max:500,step:1,log:1,ring:"#4dabf7",fmt:v=>Math.round(v)+" ms"}));
+  segs(b,"DETEKTOR",[[0,"PEAK"],[1,"RMS"]],()=>n.p.md,v=>n.p.md=v);
+  const pr=el("div","btnrow"),setp=o=>()=>{Object.assign(n.p,o);changed(false);lists()};
+  [["PEAK LIMITER",{ra:20,at:.1,re:100,md:0,mk:0}],["RMS LIMITER (termal)",{ra:20,at:20,re:500,md:1,rw:300,mk:0}],["KOMPRESOR",{ra:4,at:10,re:200,md:0}]].forEach(([l,o])=>{const x=el("button","hb",l);x.onclick=setp(o);pr.append(x)});
+  b.append(el("div","hint","Peak melindungi dari lonjakan sesaat. RMS menjaga beban termal voice coil. Atur threshold sesuai daya speaker."),pr);return r}
+ if(n.type=="apf"){
+  knob(row,pk(n,"f",{label:"FREQ",min:20,max:2000,step:1,log:1,ring:A,big:1,fmt:hzfm}));
+  knob(row,pk(n,"q",{label:"Q",min:.3,max:4,step:.1,ring:A,big:1,fmt:v=>v.toFixed(1)}));
+  b.append(el("div","hint","All-pass memutar fase tanpa mengubah level, berguna untuk menyelaraskan fase di sekitar titik crossover."));return r}
+ if(n.type=="matrix"){
+  const g=el("div","mtx"),LV=[-60,0,-3,-6,-10];g.append(el("div","mh",""));["KELUAR 1","KELUAR 2"].forEach(x=>g.append(el("div","mh",x)));
+  for(let i=1;i<=4;i++){g.append(el("div","mh","MASUK "+i));for(let o=1;o<=2;o++){const k="g"+i+o,c=el("button","hb mc");
+   const upd=()=>{const v=n.p[k];c.textContent=v<=-59.5?"OFF":(v>0?"+":"")+v+" dB";c.classList.toggle("lit",v>-59.5)};upd();
+   c.onclick=()=>{const cu=LV.findIndex(x=>Math.abs(x-n.p[k])<.01);n.p[k]=LV[(cu+1)%LV.length];upd();changed(false)};g.append(c)}}
+  b.append(g,el("div","hint","Ketuk sel untuk memutar level: OFF, 0, -3, -6, -10 dB. Sambungkan 4 masukan dan 2 keluaran di Patchbay."));return r}
  if(n.type=="filt"){
   knob(row,pk(n,"hf",{label:"HPF",min:20,max:2000,step:1,log:1,ring:A,fmt:hzfm}));
   knob(row,pk(n,"lf",{label:"LPF",min:500,max:20000,step:1,log:1,ring:A,fmt:hzfm}));
@@ -419,10 +489,6 @@ function rackUI(n){
  }else if(n.type=="gain"){
   knob(row,pk(n,"g",{label:"GAIN",min:-40,max:12,step:.5,ring:A,big:1,fmt:v=>dbf(v)+" dB"}));
   const bt=el("div","sw2");sw(bt,"POL Ø",()=>n.p.p>.5,v=>n.p.p=v?1:0,"");sw(bt,"MUTE",()=>n.p.m>.5,v=>n.p.m=v?1:0,"red");row.append(bt);
- }else if(n.type=="delay"){
-  const lc=el("div","lcd v","");const up=()=>{lc.textContent=`${n.p.ms.toFixed(2)} ms ≈ ${(n.p.ms*.343).toFixed(2)} m`};up();
-  knob(row,pk(n,"ms",{label:"DELAY",min:0,max:20,step:.05,ring:A,big:1,fmt:v=>v.toFixed(2)+" ms",set:v=>{n.p.ms=v;up()}}));
-  b.append(lc);
  }else if(n.type=="limiter"){
   knob(row,pk(n,"t",{label:"THRESHOLD",min:-24,max:0,step:.5,ring:A,big:1,fmt:v=>v>-.01?"OFF":dbf(v)+" dB"}));
  }

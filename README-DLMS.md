@@ -45,3 +45,10 @@ Catatan: Patchbay menulis ulang skrip aktif. Untuk kembali ke Crossover, tekan
 ## Build hanya arm64-v8a
 app/build.gradle.kts diubah: ndk.abiFilters hanya arm64-v8a dan ABI split dimatikan
 (Gradle menolak abiFilters + splits dengan satu ABI yang sama). Hasil: satu APK saja, build lebih cepat.
+
+## Pembaruan: kecocokan fitur DLMS
+- PEQ 6 band (Bell / Low-shelf / High-shelf) + GEQ 15 band + GEQ 7 band (mixer)
+- Delay / time alignment 0-100 ms (juga dalam meter) + All-pass (fase)
+- Kompresor / limiter: detektor Peak atau RMS, ratio, attack, release, makeup, preset PEAK/RMS LIMITER
+- Gain, polaritas, mute; routing: patchbay + Matrix 4x2
+- Template Patchbay "2-way lengkap" (PEQ, crossover, HPF, PEQ, delay, polaritas, kompresor per jalur)
