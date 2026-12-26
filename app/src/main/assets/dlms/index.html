@@ -142,6 +142,9 @@ svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
  <div class="pn"><h2>Patchbay</h2>
   <p class="hint">Ketuk port kanan (keluar), lalu port kiri (masuk) untuk menyambung. Geser modul untuk memindah, geser area kosong untuk menggulung kanvas, tombol Rapikan menata otomatis. Ketuk kabel lalu tekan Hapus untuk melepas. Port masuk boleh menerima beberapa kabel (dijumlahkan).</p>
   <div class="row"><select id="pb-tpl"></select><button id="pb-load">Muat template</button></div>
+  <h2>Preset saya</h2>
+  <div class="row"><select id="pb-ps"></select><button id="pb-pload">Muat</button><button id="pb-pdel">Hapus</button></div>
+  <div class="row"><input id="pb-pname" type="text" maxlength="30" placeholder="Nama preset" style="flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit"><button id="pb-psave">Simpan</button></div>
   <div class="btnrow" id="pb-pal"></div>
   <div class="cvw"><svg id="pb-svg" width="900" height="560" viewBox="0 0 900 560"></svg></div>
   <div class="btnrow"><button id="pb-del">Hapus pilihan</button><button id="pb-lay">Rapikan</button><button class="apply">Terapkan perubahan</button><button id="pb-src">Lihat skrip</button></div>

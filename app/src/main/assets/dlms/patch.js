@@ -581,6 +581,44 @@ function svgInit(){
  };
 }
 
+/* ---------- preset patchbay ---------- */
+function readPresets(){
+ try{const s=hasA?Android.loadStore("pbpresets"):localStorage.getItem("dlms_pbpresets");const o=s?JSON.parse(s):{};return o&&typeof o=="object"?o:null}catch(e){return null}
+}
+function writePresets(o){
+ try{const s=JSON.stringify(o);if(hasA)Android.saveStore("pbpresets",s);else localStorage.setItem("dlms_pbpresets",s);return true}catch(e){return false}
+}
+function presetInit(){
+ const s=$("pb-ps"),nm=$("pb-pname"),del=$("pb-pdel");let armed=null;
+ const disarm=()=>{clearTimeout(armed);armed=null;del.textContent="Hapus"};
+ const fill=v=>{const names=Object.keys(readPresets()||{}).sort();s.innerHTML="";
+  const first=el("option");first.value="";first.textContent=names.length?"Pilih preset…":"Belum ada preset";s.append(first);
+  names.forEach(n=>{const o=el("option");o.value=n;o.textContent=n;s.append(o)});s.value=v||""};
+ s.onchange=()=>{disarm();nm.value=s.value};
+ $("pb-psave").onclick=()=>{disarm();
+  const n=nm.value.trim(),all=readPresets();
+  if(!n){say("Isi nama preset dulu");return}
+  if(!all){say("Data preset tidak terbaca, tidak disimpan");return}
+  const had=Object.prototype.hasOwnProperty.call(all,n);all[n]=G;
+  if(!writePresets(all)){say("Gagal menyimpan preset");return}
+  fill(n);say((had?"Preset ditimpa: ":"Preset tersimpan: ")+n)};
+ $("pb-pload").onclick=()=>{disarm();
+  const n=s.value,p=(readPresets()||{})[n];
+  if(!n||!p){say("Pilih preset dulu");return}
+  if(!Array.isArray(p.nodes)||!Array.isArray(p.edges)||!p.nodes.every(x=>SCH[x.type])){say("Preset rusak atau tidak cocok");return}
+  G=p;G.nodes.forEach(x=>x.p=Object.assign(defP(x.type),x.p));
+  Object.keys(bandSel).forEach(k=>delete bandSel[k]);clearTimeout(tmr);
+  applied=false;dirty=true;sel=null;pend=null;store();renderAll();say("Preset dimuat · tekan Terapkan")};
+ del.onclick=()=>{
+  const n=s.value,all=readPresets();
+  if(!n||!all){say("Pilih preset dulu");return}
+  if(!armed){del.textContent="Yakin?";armed=setTimeout(disarm,3000);return}
+  disarm();delete all[n];
+  if(!writePresets(all)){say("Gagal menghapus");return}
+  fill();nm.value="";say("Preset dihapus: "+n)};
+ fill();
+}
+
 /* ---------- inisialisasi ---------- */
 function init(){
  loadG();
@@ -590,7 +628,7 @@ function init(){
  $("pb-src").onclick=()=>{const p=$("pb-pre"),r=gen(G);p.textContent=r.err||r.text;p.hidden=!p.hidden};
  document.querySelectorAll(".apply").forEach(b=>b.onclick=doApply);
  addBar("pb-pal","pb");addBar("mx-add","mix");addBar("ac-add","acc");
- svgInit();renderAll();
+ presetInit();svgInit();renderAll();
 }
 window.PB={enter:p=>{if(G)renderAll()}};
 if(document.readyState=="loading")document.addEventListener("DOMContentLoaded",init);else init();
