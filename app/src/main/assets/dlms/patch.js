@@ -430,6 +430,8 @@ function peqUI(n){
   knob(kn,pk(n,"g"+i,{label:"GAIN",min:-15,max:15,step:.5,ring:"#ffa94d",fmt:v=>dbf(v)+" dB",set:v=>{n.p["g"+i]=v;info();draw()}}));
   knob(kn,pk(n,"q"+i,{label:"Q",min:.3,max:16,step:.1,log:1,ring:"#ffa94d",fmt:v=>v.toFixed(1),set:v=>{n.p["q"+i]=v;info();draw()}}));};
  cv.onpointerup=cv.onpointercancel=()=>{if(dg){dg=0;changed(false);kns()}};
+ presetBar(body,{kind:"peq",get:()=>Object.assign({},n.p),clean:cleanPeq,refresh:lists,load:d=>{
+  Object.assign(n.p,d);changed(false);lists();if(dirty||!applied)say("Preset dimuat · tekan Terapkan")}});
  kns();info();requestAnimationFrame(draw);return r;
 }
 const COL6=["#ff5a5f","#ffa94d","#ffd43b","#69db7c","#4dabf7","#b197fc"];
@@ -581,42 +583,113 @@ function svgInit(){
  };
 }
 
-/* ---------- preset patchbay ---------- */
-function readPresets(){
- try{const s=hasA?Android.loadStore("pbpresets"):localStorage.getItem("dlms_pbpresets");const o=s?JSON.parse(s):{};return o&&typeof o=="object"?o:null}catch(e){return null}
+/* ---------- preset (PEQ & Patchbay) + ekspor/impor file ---------- */
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const STORE={peq:"peqpresets",pb:"pbpresets"};
+function readPresets(kind){
+ try{const s=hasA?Android.loadStore(STORE[kind]):localStorage.getItem("dlms_"+STORE[kind]);const o=s?JSON.parse(s):{};return o&&typeof o=="object"&&!Array.isArray(o)?o:null}catch(e){return null}
 }
-function writePresets(o){
- try{const s=JSON.stringify(o);if(hasA)Android.saveStore("pbpresets",s);else localStorage.setItem("dlms_pbpresets",s);return true}catch(e){return false}
+function writePresets(kind,o){
+ try{const s=JSON.stringify(o);if(hasA)Android.saveStore(STORE[kind],s);else localStorage.setItem("dlms_"+STORE[kind],s);return true}catch(e){return false}
 }
-function presetInit(){
- const s=$("pb-ps"),nm=$("pb-pname"),del=$("pb-pdel");let armed=null;
+/* data dari file tidak dipercaya: hanya kunci dikenal dan angka dalam rentang yang lolos */
+function cleanP(type,p){
+ const o=defP(type);if(p&&typeof p=="object")SCH[type].p.forEach(d=>{const v=p[d.k];if(typeof v=="number"&&isFinite(v))o[d.k]=clampv(v,d.min,d.max)});return o;
+}
+const cleanPeq=p=>p&&typeof p=="object"&&SCH.peq.p.some(d=>own(p,d.k))?cleanP("peq",p):null;
+function cleanGraph(g){
+ if(!g||!Array.isArray(g.nodes)||!Array.isArray(g.edges)||!g.nodes.length||g.nodes.length>64||g.edges.length>256)return null;
+ const by=new Map(),nodes=[];
+ for(const n of g.nodes){
+  if(!n||!Number.isInteger(n.id)||n.id<1||n.id>9999||by.has(n.id)||!own(SCH,n.type))return null;
+  const c={id:n.id,type:n.type,x:clampv(+n.x||0,0,4000),y:clampv(+n.y||0,0,4000),p:cleanP(n.type,n.p)};by.set(c.id,c);nodes.push(c);
+ }
+ const edges=[];
+ for(const e of g.edges){
+  if(!e||!Array.isArray(e.f)||!Array.isArray(e.t))return null;
+  const a=by.get(e.f[0]),b=by.get(e.t[0]);
+  if(!a||!b||!SCH[a.type].outs.includes(e.f[1])||!SCH[b.type].ins.includes(e.t[1]))return null;
+  edges.push({f:[a.id,e.f[1]],t:[b.id,e.t[1]]});
+ }
+ const out={nodes,edges,nextId:Math.max(10,...by.keys())+1};
+ return topo(out)?out:null;
+}
+/* gabungkan preset impor: nama bentrok dengan isi beda diberi akhiran, tidak ada yang tertimpa */
+function merge(into,from,clean,taken){
+ let added=0,skip=0;
+ Object.keys(from).forEach(raw=>{
+  const data=clean(from[raw]),base=raw.trim().slice(0,30);
+  if(!data||!base||base=="__proto__"){skip++;return}
+  let n=base,i=2;
+  while((own(into,n)&&JSON.stringify(into[n])!=JSON.stringify(data))||(taken&&own(taken,n)))n=base+" ("+(i++)+")";
+  if(own(into,n)){skip++;return}
+  into[n]=data;added++;
+ });
+ return{added,skip};
+}
+let waiting=null;
+window.PBio={
+ merge,
+ export(kind,presets){
+  if(!presets||!Object.keys(presets).length){say("Belum ada preset untuk diekspor");return}
+  if(!hasA||!Android.exportFile){say("Ekspor hanya bisa di aplikasi");return}
+  Android.exportFile("dlms-preset-"+kind+".json",JSON.stringify({app:"dlms",kind,v:1,presets},null,1));
+ },
+ import(kind,cb){
+  if(!hasA||!Android.importFile){say("Impor hanya bisa di aplikasi");return}
+  waiting={kind,cb};Android.importFile();
+ }
+};
+window.dlmsMsg=say;
+window.dlmsImport=text=>{
+ const w=waiting;waiting=null;if(!w)return;
+ let d=null;try{d=JSON.parse(text)}catch(e){}
+ if(!d||d.app!="dlms"||!d.presets||typeof d.presets!="object"){say("File bukan preset DLMS");return}
+ if(d.kind!=w.kind){say("File ini preset "+String(d.kind).slice(0,10)+", bukan "+w.kind);return}
+ w.cb(d.presets);
+};
+/* baris kontrol preset. o: kind, get(), clean(data), load(data), refresh() */
+function presetBar(par,o){
+ const box=el("div"),r1=el("div","row"),r2=el("div","row"),r3_=el("div","btnrow");
+ const s=el("select"),nm=el("input","nm");nm.type="text";nm.maxLength=30;nm.placeholder="Nama preset";
+ const btn=(p,t,f)=>{const b=el("button","",t);b.onclick=f;p.append(b);return b};
+ const names=Object.keys(readPresets(o.kind)||{}).sort();
+ const first=el("option");first.value="";first.textContent=names.length?"Pilih preset…":"Belum ada preset";s.append(first);
+ names.forEach(n=>{const x=el("option");x.value=n;x.textContent=n;s.append(x)});
+ let armed=null,del;
  const disarm=()=>{clearTimeout(armed);armed=null;del.textContent="Hapus"};
- const fill=v=>{const names=Object.keys(readPresets()||{}).sort();s.innerHTML="";
-  const first=el("option");first.value="";first.textContent=names.length?"Pilih preset…":"Belum ada preset";s.append(first);
-  names.forEach(n=>{const o=el("option");o.value=n;o.textContent=n;s.append(o)});s.value=v||""};
  s.onchange=()=>{disarm();nm.value=s.value};
- $("pb-psave").onclick=()=>{disarm();
-  const n=nm.value.trim(),all=readPresets();
-  if(!n){say("Isi nama preset dulu");return}
-  if(!all){say("Data preset tidak terbaca, tidak disimpan");return}
-  const had=Object.prototype.hasOwnProperty.call(all,n);all[n]=G;
-  if(!writePresets(all)){say("Gagal menyimpan preset");return}
-  fill(n);say((had?"Preset ditimpa: ":"Preset tersimpan: ")+n)};
- $("pb-pload").onclick=()=>{disarm();
-  const n=s.value,p=(readPresets()||{})[n];
-  if(!n||!p){say("Pilih preset dulu");return}
-  if(!Array.isArray(p.nodes)||!Array.isArray(p.edges)||!p.nodes.every(x=>SCH[x.type])){say("Preset rusak atau tidak cocok");return}
-  G=p;G.nodes.forEach(x=>x.p=Object.assign(defP(x.type),x.p));
-  Object.keys(bandSel).forEach(k=>delete bandSel[k]);clearTimeout(tmr);
-  applied=false;dirty=true;sel=null;pend=null;store();renderAll();say("Preset dimuat · tekan Terapkan")};
- del.onclick=()=>{
-  const n=s.value,all=readPresets();
+ r1.append(s);
+ btn(r1,"Muat",()=>{disarm();const all=readPresets(o.kind)||{};
+  if(!s.value||!own(all,s.value)){say("Pilih preset dulu");return}
+  const data=o.clean(all[s.value]);if(!data){say("Preset rusak atau tidak cocok");return}
+  o.load(data)});
+ del=btn(r1,"Hapus",()=>{const n=s.value,all=readPresets(o.kind);
   if(!n||!all){say("Pilih preset dulu");return}
   if(!armed){del.textContent="Yakin?";armed=setTimeout(disarm,3000);return}
   disarm();delete all[n];
-  if(!writePresets(all)){say("Gagal menghapus");return}
-  fill();nm.value="";say("Preset dihapus: "+n)};
- fill();
+  if(!writePresets(o.kind,all)){say("Gagal menghapus");return}
+  o.refresh();say("Preset dihapus: "+n)});
+ r2.append(nm);
+ btn(r2,"Simpan",()=>{const n=nm.value.trim(),all=readPresets(o.kind);
+  if(!n||n=="__proto__"){say("Isi nama preset dulu");return}
+  if(!all){say("Data preset tidak terbaca, tidak disimpan");return}
+  const had=own(all,n);all[n]=o.get();
+  if(!writePresets(o.kind,all)){say("Gagal menyimpan preset");return}
+  o.refresh();say((had?"Preset ditimpa: ":"Preset tersimpan: ")+n)});
+ btn(r3_,"Ekspor ke file",()=>PBio.export(o.kind,readPresets(o.kind)));
+ btn(r3_,"Impor dari file",()=>PBio.import(o.kind,from=>{
+  const all=readPresets(o.kind);if(!all){say("Data preset tidak terbaca, impor dibatalkan");return}
+  const r=merge(all,from,o.clean);
+  if(!writePresets(o.kind,all)){say("Gagal menyimpan preset");return}
+  o.refresh();say("Impor: "+r.added+" ditambah, "+r.skip+" dilewati")}));
+ box.append(r1,r2,r3_);par.append(box);
+}
+function pbBar(){
+ const p=$("pb-pbar");p.innerHTML="";
+ presetBar(p,{kind:"pb",get:()=>G,clean:cleanGraph,refresh:pbBar,load:d=>{
+  G=d;Object.keys(bandSel).forEach(k=>delete bandSel[k]);clearTimeout(tmr);
+  applied=false;dirty=true;sel=null;pend=null;store();renderAll();say("Preset dimuat · tekan Terapkan")}});
 }
 
 /* ---------- inisialisasi ---------- */
@@ -628,7 +701,7 @@ function init(){
  $("pb-src").onclick=()=>{const p=$("pb-pre"),r=gen(G);p.textContent=r.err||r.text;p.hidden=!p.hidden};
  document.querySelectorAll(".apply").forEach(b=>b.onclick=doApply);
  addBar("pb-pal","pb");addBar("mx-add","mix");addBar("ac-add","acc");
- presetInit();svgInit();renderAll();
+ pbBar();svgInit();renderAll();
 }
 window.PB={enter:p=>{if(G)renderAll()}};
 if(document.readyState=="loading")document.addEventListener("DOMContentLoaded",init);else init();

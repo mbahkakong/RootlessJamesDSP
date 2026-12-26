@@ -2,10 +2,12 @@ package me.timschneeberger.rootlessjamesdsp.activity
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.activity.result.contract.ActivityResultContracts
 import me.timschneeberger.rootlessjamesdsp.liveprog.EelNumberRangeProperty
 import me.timschneeberger.rootlessjamesdsp.liveprog.EelParser
 import me.timschneeberger.rootlessjamesdsp.utils.Constants
@@ -23,6 +25,50 @@ class DlmsActivity : BaseActivity() {
     private val eelParser = EelParser()
     private var path = ""
     private lateinit var web: WebView
+
+    private var exportText: String? = null
+
+    private val exportLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        val text = exportText
+        exportText = null
+        if (result.resultCode == Activity.RESULT_OK && uri != null && text != null) {
+            try {
+                contentResolver.openOutputStream(uri, "wt")!!.bufferedWriter().use { it.write(text) }
+                notifyJs("dlmsMsg", "Preset diekspor")
+            } catch (ex: Exception) {
+                Timber.e(ex, "DLMS export failed")
+                notifyJs("dlmsMsg", "Gagal mengekspor")
+            }
+        }
+    }
+
+    private val importLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            try {
+                val text = contentResolver.openInputStream(uri)!!.bufferedReader().use { reader ->
+                    val out = StringBuilder()
+                    val buffer = CharArray(8192)
+                    while (true) {
+                        val count = reader.read(buffer)
+                        if (count < 0) break
+                        out.append(buffer, 0, count)
+                        require(out.length <= 1_000_000) { "File too large" }
+                    }
+                    out.toString()
+                }
+                notifyJs("dlmsImport", text)
+            } catch (ex: Exception) {
+                Timber.e(ex, "DLMS import failed")
+                notifyJs("dlmsMsg", "Gagal membaca file")
+            }
+        }
+    }
+
+    private fun notifyJs(function: String, argument: String) {
+        if (::web.isInitialized) web.evaluateJavascript("window.$function(${JSONObject.quote(argument)})", null)
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,6 +185,40 @@ class DlmsActivity : BaseActivity() {
         @JavascriptInterface
         fun saveStore(key: String, json: String) {
             getSharedPreferences("dlms_ui", android.content.Context.MODE_PRIVATE).edit().putString("store_$key", json).apply()
+        }
+
+        @JavascriptInterface
+        fun exportFile(name: String, content: String) {
+            runOnUiThread {
+                exportText = content
+                try {
+                    exportLauncher.launch(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("application/json")
+                            .putExtra(Intent.EXTRA_TITLE, name)
+                    )
+                } catch (ex: Exception) {
+                    Timber.e(ex, "DLMS export picker failed")
+                    notifyJs("dlmsMsg", "Pemilih file tidak tersedia")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun importFile() {
+            runOnUiThread {
+                try {
+                    importLauncher.launch(
+                        Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("*/*")
+                    )
+                } catch (ex: Exception) {
+                    Timber.e(ex, "DLMS import picker failed")
+                    notifyJs("dlmsMsg", "Pemilih file tidak tersedia")
+                }
+            }
         }
 
         @JavascriptInterface

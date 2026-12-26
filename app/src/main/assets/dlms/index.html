@@ -106,6 +106,8 @@ svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
 .mtx .mh{font-size:9px;letter-spacing:.06em;color:#aab1bb;font-weight:700;text-align:center}
 .mtx .mc{min-height:34px;width:100%}
 .rk .hint{color:#8b93a1}
+input.nm{flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit}
+.rk input.nm,.rk select,.rk .btnrow button,.rk .row button{background:#23262b;color:#d8dbe0;border-color:#363b42}
 </style>
 </head>
 <body>
@@ -129,6 +131,7 @@ svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
 <div class="pn"><h2>Preset</h2>
  <div class="row"><select id="ps"></select></div>
  <div class="row"><button id="sv">Simpan</button><button id="dl">Hapus</button><button id="rs">Reset</button></div>
+ <div class="row"><button id="xex">Ekspor ke file</button><button id="xim">Impor dari file</button></div>
  <div class="row" id="nmrow" style="display:none"><input id="nm" type="text" maxlength="30" placeholder="Nama preset" style="flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit"><button id="ok" class="on">OK</button></div></div>
 </section>
 
@@ -143,8 +146,7 @@ svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
   <p class="hint">Ketuk port kanan (keluar), lalu port kiri (masuk) untuk menyambung. Geser modul untuk memindah, geser area kosong untuk menggulung kanvas, tombol Rapikan menata otomatis. Ketuk kabel lalu tekan Hapus untuk melepas. Port masuk boleh menerima beberapa kabel (dijumlahkan).</p>
   <div class="row"><select id="pb-tpl"></select><button id="pb-load">Muat template</button></div>
   <h2>Preset saya</h2>
-  <div class="row"><select id="pb-ps"></select><button id="pb-pload">Muat</button><button id="pb-pdel">Hapus</button></div>
-  <div class="row"><input id="pb-pname" type="text" maxlength="30" placeholder="Nama preset" style="flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit"><button id="pb-psave">Simpan</button></div>
+  <div id="pb-pbar"></div>
   <div class="btnrow" id="pb-pal"></div>
   <div class="cvw"><svg id="pb-svg" width="900" height="560" viewBox="0 0 900 560"></svg></div>
   <div class="btnrow"><button id="pb-del">Hapus pilihan</button><button id="pb-lay">Rapikan</button><button class="apply">Terapkan perubahan</button><button id="pb-src">Lihat skrip</button></div>
@@ -287,13 +289,20 @@ cv.onpointerup=cv.onpointercancel=()=>{if(drag){drag=null;flush()}};
 
 /* ---- mode, preset ---- */
 document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{P.xbyp=+b.dataset.m;flush();render()});
-function fillPs(v){const s=$("ps");s.innerHTML="";[...Object.keys(PR),...Object.keys(USER)].forEach(n=>{const o=el("option","",n);o.value=n;s.append(o)});if(v)s.value=v}
+function fillPs(v){const s=$("ps");s.innerHTML="";[...Object.keys(PR),...Object.keys(USER)].forEach(n=>{const o=el("option");o.textContent=n;o.value=n;s.append(o)});if(v)s.value=v}
 const sv=()=>{try{const j=JSON.stringify(USER);if(hasA)Android.savePresets(j);else localStorage.setItem("dlms_user",j)}catch(e){setSt("Gagal menyimpan: "+e)}};
 $("ps").onchange=e=>{const n=e.target.value;P={...DEFS,...(PR[n]||USER[n])};flush();render()};
 $("sv").onclick=()=>{$("nmrow").style.display="flex";$("nm").focus()};
 $("ok").onclick=()=>{const n=$("nm").value.trim();if(!n||PR[n]){setSt("Nama tidak valid atau sudah dipakai bawaan");return}
  USER[n]={...P};sv();fillPs(n);$("nm").value="";$("nmrow").style.display="none";setSt("Preset tersimpan: "+n)};
 $("dl").onclick=()=>{const n=$("ps").value;if(!USER[n])return;delete USER[n];sv();fillPs()};
+ const cleanXo=p=>{
+ if(!p||typeof p!="object")return null;const o={};
+ for(const k in DEFS){const v=p[k];if(typeof v=="number"&&isFinite(v))o[k]=v}
+ return Object.keys(o).length?o:null;
+};
+$("xex").onclick=()=>PBio.export("crossover",USER);
+$("xim").onclick=()=>PBio.import("crossover",from=>{const r=PBio.merge(USER,from,cleanXo,PR);sv();fillPs();setSt("Impor: "+r.added+" ditambah, "+r.skip+" dilewati")});
 $("rs").onclick=()=>{P={...DEFS};flush();render()};
 $("std").onclick=()=>{if(hasA)Android.openStandard()};
 
