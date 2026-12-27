@@ -106,6 +106,9 @@ svg .whit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
 .mtx .mh{font-size:9px;letter-spacing:.06em;color:#aab1bb;font-weight:700;text-align:center}
 .mtx .mc{min-height:34px;width:100%}
 .rk .hint{color:#8b93a1}
+.lbl{align-items:center}
+input.nm.no{flex:0 0 68px}
+.rk .rkh button{background:#23262b;color:#d8dbe0;border:1px solid #363b42;border-radius:7px}
 input.nm{flex:1;min-width:0;padding:8px;border:1px solid var(--bd);border-radius:7px;background:var(--pn);color:var(--tx);font:inherit}
 .rk input.nm,.rk select,.rk .btnrow button,.rk .row button{background:#23262b;color:#d8dbe0;border-color:#363b42}
 </style>
@@ -242,9 +245,9 @@ function render(){
  const rb=el("button","","Reset band");rb.onclick=()=>{P[k+"g"]=0;P[k+"q"]=1;P[k+"f"]=DEFS[k+"f"];flush();render()};E.append(rb);
  const X=$("xo");X.innerHTML="";
  pick(X,"Slope",[[1,"12 dB/okt"],[2,"24 dB/okt (LR4)"],[3,"48 dB/okt (LR8)"]],"slp");
- ctl(X,"Crossover","fc",40,500,1,hz,1);
+ ctl(X,"Crossover","fc",20,20000,1,hz,1);
  const D=$("dyn");D.innerHTML="";$("dh").textContent=ch=="s"?"Output 1 · Sub":"Output 2 · Mid/High";
- if(ch=="s")ctl(D,"HPF proteksi","shpf",20,80,1,v=>v<=20.5?"Off":hz(v));else ctl(D,"LPF proteksi","hlpf",2000,20000,100,v=>v>=19999?"Off":hz(v),1);
+ if(ch=="s")ctl(D,"HPF proteksi","shpf",20,20000,1,v=>v<=20.5?"Off":hz(v),1);else ctl(D,"LPF proteksi","hlpf",20,20000,1,v=>v>=19999?"Off":hz(v),1);
  ctl(D,"Gain",ch+"gain",-24,12,.5,db);ctl(D,"Delay",ch+"dly",0,20,.05,v=>v.toFixed(2)+" ms");
  tog(D,"Polaritas balik",ch+"pol");ctl(D,"Limiter",ch+"lim",-24,0,.5,v=>v>-.01?"Off":db(v));
 }
@@ -281,7 +284,7 @@ cv.onpointerdown=e=>{
 };
 cv.onpointermove=e=>{
  if(!drag)return;const r=cv.getBoundingClientRect(),f=FMIN*Math.pow(FMAX/FMIN,clamp((e.clientX-r.left)/r.width,0,1));
- if(drag=="fc")P.fc=Math.round(clamp(f,40,500));
+ if(drag=="fc")P.fc=Math.round(clamp(f,20,20000));
  else{const k=ch+drag;P[k+"f"]=Math.round(clamp(f,20,20000));P[k+"g"]=clamp(Math.round((D1-(e.clientY-r.top)/r.height*(D1-D0))*2)/2,-15,15)}
  render();sched();
 };
@@ -306,8 +309,15 @@ $("xim").onclick=()=>PBio.import("crossover",from=>{const r=PBio.merge(USER,from
 $("rs").onclick=()=>{P={...DEFS};flush();render()};
 $("std").onclick=()=>{if(hasA)Android.openStandard()};
 
+function upgradeRanges(){
+ try{const old=Android.readScript(),neu=old
+  .replace("<40,500,1>Crossover","<20,20000,1>Crossover")
+  .replace("<20,80,1>Sub HPF","<20,20000,1>Sub HPF")
+  .replace("<2000,20000,100>MidHigh","<20,20000,1>MidHigh");
+  if(neu!=old)Android.writeScript(neu)}catch(e){}
+}
 function tplCheck(){
- if(!hasA)return;let ok=true;
+ if(!hasA)return;upgradeRanges();let ok=true;
  try{ok=JSON.parse(Android.getState()).params.some(p=>p.k=="xbyp")}catch(e){}
  $("xo-warn").hidden=ok;
  if(ok){try{JSON.parse(Android.getState()).params.forEach(p=>{if(p.k in DEFS)P[p.k]=p.v});render()}catch(e){}}

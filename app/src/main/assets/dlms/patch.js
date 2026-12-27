@@ -16,10 +16,10 @@ const SCH={
  out_r:{t:"Output R",ins:["in"],outs:[],io:1,p:[]},
  mixer:{t:"Mixer",ins:["1","2","3","4"],outs:["out"],cat:"mix",p:mixP()},
  xover:{t:"Crossover",ins:["in"],outs:["low","high"],cat:"acc",p:[
-  {k:"f",l:"Frekuensi Hz",d:100,min:40,max:16000,step:1,log:1,u:"hz"},{k:"s",l:"Slope 1=12 2=24 3=48 dB",d:2,min:1,max:3,step:1}]},
+  {k:"f",l:"Frekuensi Hz",d:100,min:20,max:20000,step:1,log:1,u:"hz"},{k:"s",l:"Slope 1=12 2=24 3=48 dB",d:2,min:1,max:3,step:1}]},
  filt:{t:"Filter",ins:["in"],outs:["out"],cat:"acc",p:[
-  {k:"hf",l:"HPF freq Hz",d:20,min:20,max:2000,step:1,log:1,u:"hz"},{k:"hs",l:"HPF slope 0=off 1=12 2=24 3=48",d:0,min:0,max:3,step:1},
-  {k:"lf",l:"LPF freq Hz",d:20000,min:500,max:20000,step:1,log:1,u:"hz"},{k:"ls",l:"LPF slope 0=off 1=12 2=24 3=48",d:0,min:0,max:3,step:1}]},
+  {k:"hf",l:"HPF freq Hz",d:20,min:20,max:20000,step:1,log:1,u:"hz"},{k:"hs",l:"HPF slope 0=off 1=12 2=24 3=48",d:0,min:0,max:3,step:1},
+  {k:"lf",l:"LPF freq Hz",d:20000,min:20,max:20000,step:1,log:1,u:"hz"},{k:"ls",l:"LPF slope 0=off 1=12 2=24 3=48",d:0,min:0,max:3,step:1}]},
  peq:{t:"PEQ",ins:["in"],outs:["out"],cat:"acc",p:peqP()},
  gain:{t:"Gain",ins:["in"],outs:["out"],cat:"acc",p:[
   {k:"g",l:"Gain dB",d:0,min:-40,max:12,step:.5,u:"db"},{k:"p",l:"Polaritas balik",d:0,min:0,max:1,step:1,u:"tg"},{k:"m",l:"Mute",d:0,min:0,max:1,step:1,u:"tg"}]},
@@ -226,6 +226,33 @@ const clampv=(v,a,b)=>Math.min(b,Math.max(a,v));
 const hasA=typeof Android!=="undefined";
 let G=null,applied=false,dirty=false,sel=null,pend=null,drag=null,pan=null,tmr=null;
 const bandSel={};
+/* nama & nomor tampilan; id internal (dipakai kabel dan skrip) tidak diubah */
+const title=n=>n.name||SCH[n.type].t,num=n=>n.num||n.id;
+const cleanName=s=>String(s==null?"":s).replace(/[\u0000-\u001f\u2028\u2029]/g," ").trim().slice(0,20);
+const numUsed=(v,me)=>G.nodes.find(x=>x!==me&&!SCH[x.type].io&&num(x)==v);
+function setLabel(n,name,v){
+ if(!Number.isInteger(v)||v<1||v>999){say("Nomor harus 1 sampai 999");return}
+ const other=numUsed(v,n),old=num(n);
+ if(other)other.num=old;
+ n.num=v;
+ const nm=cleanName(name);if(nm&&nm!=SCH[n.type].t)n.name=nm;else delete n.name;
+ changed(false);renderAll();
+ if(other)say(`Nomor ditukar dengan ${title(other)} (sekarang #${old})`+(dirty||!applied?" · belum diterapkan":""));
+}
+function labelEditor(n){
+ const box=el("div","row lbl"),nm=el("input","nm"),no=el("input","nm no"),ok=el("button","","OK");
+ nm.type="text";nm.maxLength=20;nm.value=n.name||"";nm.placeholder=SCH[n.type].t;
+ no.type="number";no.min=1;no.max=999;no.inputMode="numeric";no.value=num(n);
+ ok.onclick=()=>setLabel(n,nm.value,Number(no.value));
+ box.style.display="none";box.append(nm,el("span","","#"),no,ok);return box;
+}
+function editBtn(box){const b=el("button","","Ubah");b.onclick=()=>{box.style.display=box.style.display=="none"?"flex":"none"};return b}
+function rackHead(h,n,text){
+ h.innerHTML='<span><span></span> <small></small></span><span class="hdr"><span class="led led-ap"></span><button class="x">Hapus</button></span>';
+ h.querySelector("span>span").textContent=text;h.querySelector("small").textContent="#"+num(n);
+ const ed=labelEditor(n),x=h.querySelector(".x");x.before(editBtn(ed));
+ x.onclick=()=>{sel={t:"n",id:n.id};delSel()};return ed;
+}
 const say=t=>{const s=$("st");if(s)s.textContent=t};
 const store=()=>{try{if(hasA)Android.saveStore("graph",JSON.stringify(G))}catch(e){}};
 function loadG(){
@@ -258,6 +285,7 @@ function freeSpot(type){
 }
 function addNode(type){
  const id=G.nextId++,[x,y]=freeSpot(type);nd(G,id,type,x,y);
+ const nw=G.nodes[G.nodes.length-1];if(numUsed(id,nw)){let v=1;while(numUsed(v,nw))v++;nw.num=v}
  sel={t:"n",id};changed(true);renderAll();say("Modul ditambahkan · geser ke posisi yang pas");
 }
 function autoLayout(){
@@ -296,7 +324,8 @@ function ctl(par,n,pr){
  s.onchange=()=>changed(false);r.append(l,s,o);par.append(r);
 }
 function panel(par,n,withDel){
- const b=el("div","pn"),h=el("h2","",SCH[n.type].t+" #"+n.id);b.append(h);
+ const b=el("div","pn"),h=el("h2");h.textContent=title(n)+" #"+num(n);b.append(h);
+ if(!SCH[n.type].io){const ed=labelEditor(n);h.append(" ",editBtn(ed));b.append(ed)}
  SCH[n.type].p.forEach(pr=>ctl(b,n,pr));
  if(withDel&&!SCH[n.type].io){const d=el("button","","Hapus modul");d.onclick=()=>{sel={t:"n",id:n.id};delSel()};b.append(d)}
  par.append(b);
@@ -359,8 +388,7 @@ const pk=(n,key,o)=>Object.assign({get:()=>n.p[key],set:v=>{n.p[key]=v},commit:(
 /* ---------- Mixer 4CH (panel hardware) ---------- */
 function mixUI(n){
  const hw=el("div","hw"),hd=el("div","hwh");
- hd.innerHTML=`<span>MIXER 4CH <small>#${n.id}</small></span><span class="hdr"><span class="led led-ap"></span><button class="x">Hapus</button></span>`;
- hd.querySelector(".x").onclick=()=>{sel={t:"n",id:n.id};delSel()};hw.append(hd);
+ const ed=rackHead(hd,n,n.name||"MIXER 4CH");hw.append(hd,ed);
  const st=el("div","strips"),names=["1","2","3/4/USB"];
  const panf=v=>v==0?"C":(v<0?"L"+Math.round(-v*100):"R"+Math.round(v*100)),lvf=v=>v<=-59.5?"-∞":dbf(v);
  for(let s=1;s<=3;s++){
@@ -439,9 +467,8 @@ const COL6=["#ff5a5f","#ffa94d","#ffd43b","#69db7c","#4dabf7","#b197fc"];
 /* ---------- rak aksesoris lain ---------- */
 function rackShell(n){
  const r=el("div","rk"),h=el("div","rkh");
- h.innerHTML=`<span>${SCH[n.type].t.toUpperCase()} <small>#${n.id}</small></span><span class="hdr"><span class="led led-ap"></span><button class="x">Hapus</button></span>`;
- h.querySelector(".x").onclick=()=>{sel={t:"n",id:n.id};delSel()};
- r.append(h,el("div","rkb"));return r;
+ const ed=rackHead(h,n,n.name||SCH[n.type].t.toUpperCase());
+ r.append(h,ed,el("div","rkb"));return r;
 }
 function rackUI(n){
  if(n.type=="peq")return peqUI(n);
@@ -470,7 +497,7 @@ function rackUI(n){
   [["PEAK LIMITER",{ra:20,at:.1,re:100,md:0,mk:0}],["RMS LIMITER (termal)",{ra:20,at:20,re:500,md:1,rw:300,mk:0}],["KOMPRESOR",{ra:4,at:10,re:200,md:0}]].forEach(([l,o])=>{const x=el("button","hb",l);x.onclick=setp(o);pr.append(x)});
   b.append(el("div","hint","Peak melindungi dari lonjakan sesaat. RMS menjaga beban termal voice coil. Atur threshold sesuai daya speaker."),pr);return r}
  if(n.type=="apf"){
-  knob(row,pk(n,"f",{label:"FREQ",min:20,max:2000,step:1,log:1,ring:A,big:1,fmt:hzfm}));
+  knob(row,pk(n,"f",{label:"FREQ",min:20,max:20000,step:1,log:1,ring:A,big:1,fmt:hzfm}));
   knob(row,pk(n,"q",{label:"Q",min:.3,max:4,step:.1,ring:A,big:1,fmt:v=>v.toFixed(1)}));
   b.append(el("div","hint","All-pass memutar fase tanpa mengubah level, berguna untuk menyelaraskan fase di sekitar titik crossover."));return r}
  if(n.type=="matrix"){
@@ -480,12 +507,12 @@ function rackUI(n){
    c.onclick=()=>{const cu=LV.findIndex(x=>Math.abs(x-n.p[k])<.01);n.p[k]=LV[(cu+1)%LV.length];upd();changed(false)};g.append(c)}}
   b.append(g,el("div","hint","Ketuk sel untuk memutar level: OFF, 0, -3, -6, -10 dB. Sambungkan 4 masukan dan 2 keluaran di Patchbay."));return r}
  if(n.type=="filt"){
-  knob(row,pk(n,"hf",{label:"HPF",min:20,max:2000,step:1,log:1,ring:A,fmt:hzfm}));
-  knob(row,pk(n,"lf",{label:"LPF",min:500,max:20000,step:1,log:1,ring:A,fmt:hzfm}));
+  knob(row,pk(n,"hf",{label:"HPF",min:20,max:20000,step:1,log:1,ring:A,fmt:hzfm}));
+  knob(row,pk(n,"lf",{label:"LPF",min:20,max:20000,step:1,log:1,ring:A,fmt:hzfm}));
   segs(b,"HPF SLOPE",[[0,"OFF"],[1,"12"],[2,"24"],[3,"48"]],()=>n.p.hs,v=>n.p.hs=v);
   segs(b,"LPF SLOPE",[[0,"OFF"],[1,"12"],[2,"24"],[3,"48"]],()=>n.p.ls,v=>n.p.ls=v);
  }else if(n.type=="xover"){
-  knob(row,pk(n,"f",{label:"FREQ",min:40,max:16000,step:1,log:1,ring:A,big:1,fmt:hzfm}));
+  knob(row,pk(n,"f",{label:"FREQ",min:20,max:20000,step:1,log:1,ring:A,big:1,fmt:hzfm}));
   segs(b,"SLOPE dB/OKT",[[1,"12"],[2,"24"],[3,"48"]],()=>n.p.s,v=>n.p.s=v);
   b.append(el("div","lcd v","OUT: LOW + HIGH"));
  }else if(n.type=="gain"){
@@ -499,7 +526,7 @@ function rackUI(n){
 function lists(){
  [["mix","mx"],["acc","ac"]].forEach(([cat,pre])=>{
   const box=$(pre+"-list");if(!box)return;box.innerHTML="";
-  const ns=G.nodes.filter(n=>SCH[n.type].cat==cat);
+  const ns=G.nodes.filter(n=>SCH[n.type].cat==cat).sort((a,b)=>num(a)-num(b));
   if(!ns.length)box.append(el("div","pn","<p class='hint'>Belum ada modul. Tambahkan dari tombol di atas, lalu sambungkan kabelnya di Patchbay.</p>"));
   ns.forEach(n=>{
    if(n.type=="mix4")box.append(mixUI(n));
@@ -541,7 +568,7 @@ function nodes(){
   const ge=sv("g",{transform:`translate(${n.x},${n.y})`,class:"nd"},g);
   const bx=sv("rect",{width:W,height:h,rx:8,class:"b"+(on?" sel":"")},ge);
   const tt=sv("rect",{width:W,height:26,rx:8,class:"tt"+(s.io?" io":"")},ge);
-  const tx=sv("text",{x:8,y:17,class:"tx"},ge);tx.textContent=s.t+" #"+n.id;tx.style.pointerEvents="none";
+  const tx=sv("text",{x:8,y:17,class:"tx"},ge);const tt_=title(n);tx.textContent=(tt_.length>14?tt_.slice(0,13)+"…":tt_)+" #"+num(n);tx.style.pointerEvents="none";
   bx.onpointerdown=tt.onpointerdown=e=>startDrag(e,n,ge);
   s.ins.forEach((p,i)=>{const y=44+i*24;sv("circle",{cx:0,cy:y,r:7,class:"pt"},ge);
    sv("text",{x:10,y:y+4,class:"pl"},ge).textContent=p=="in"?"":"in "+p;
@@ -602,7 +629,8 @@ function cleanGraph(g){
  const by=new Map(),nodes=[];
  for(const n of g.nodes){
   if(!n||!Number.isInteger(n.id)||n.id<1||n.id>9999||by.has(n.id)||!own(SCH,n.type))return null;
-  const c={id:n.id,type:n.type,x:clampv(+n.x||0,0,4000),y:clampv(+n.y||0,0,4000),p:cleanP(n.type,n.p)};by.set(c.id,c);nodes.push(c);
+  const c={id:n.id,type:n.type,x:clampv(+n.x||0,0,4000),y:clampv(+n.y||0,0,4000),p:cleanP(n.type,n.p)};
+  if(cleanName(n.name))c.name=cleanName(n.name);if(Number.isInteger(n.num)&&n.num>0&&n.num<1000)c.num=n.num;by.set(c.id,c);nodes.push(c);
  }
  const edges=[];
  for(const e of g.edges){
