@@ -173,7 +173,7 @@ function press(){
 const k=q("hwk");let last=null,acc=0,moved=0,rot=0,t=0;
 const ang=e=>{const b=k.getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI};
 k.onpointerdown=e=>{k.setPointerCapture(e.pointerId);last=ang(e);acc=moved=0};
-k.onpointermove=e=>{if(last==null)return;let d=ang(e)-last;d=((d+540)%360)-180;last+=d;acc+=d;moved+=Math.abs(d);rot+=d;k.style.transform=`rotate(${rot}deg)`;
+k.onpointermove=e=>{if(last==null)return;let d=ang(e)-last;d=((d%360)+540)%360-180;last+=d;acc+=d;moved+=Math.abs(d);rot+=d;k.style.transform=`rotate(${rot}deg)`;
  while(Math.abs(acc)>=18){const s=Math.sign(acc);acc-=18*s;const now=Date.now(),fast=now-t<60;t=now;if(navigator.vibrate)navigator.vibrate(5);turn(editing&&fast?s*4:s)}};
 k.onpointerup=()=>{if(last!=null&&moved<8)press();last=null};k.onpointercancel=()=>{last=null};
 function show_(on){if(!on&&spT){spStop();q("hwg").innerHTML=""}root.style.display=on?"flex":"none";try{localStorage.setItem("dlms_knob",on?"1":"")}catch(e){}
