@@ -731,6 +731,12 @@ function init(){
  addBar("pb-pal","pb");addBar("mx-add","mix");addBar("ac-add","acc");
  pbBar();svgInit();renderAll();
 }
+window.PBapi={SCH,get G(){return G},title,num,say,changed,doApply,addNode,setLabel,cleanPeq,
+ del:n=>{sel={t:"n",id:n.id};delSel()},
+ toggle:(a,p,b,i)=>{const k=G.edges.findIndex(e=>e.f[0]==a&&e.f[1]==p&&e.t[0]==b&&e.t[1]==i);
+  if(k>=0)G.edges.splice(k,1);else{G.edges.push({f:[a,p],t:[b,i]});if(!topo(G)){G.edges.pop();say("Ditolak: membuat loop");return}}
+  changed(true);renderAll()},
+ loadGraph:d=>{const g=cleanGraph(d);if(!g){say("Preset tidak cocok");return}G=g;sel=pend=null;applied=false;dirty=true;store();renderAll()}};
 window.PB={enter:p=>{if(G)renderAll()}};
 if(document.readyState=="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
