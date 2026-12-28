@@ -184,7 +184,7 @@ function qz(k,v){
  if(/^(fc|shpf|hlpf|[sh]\df|slp|xbyp|spol|hpol)$/.test(k))return Math.round(v);
  if(/dly$/.test(k))return Math.round(v*20)/20;
  if(/q$/.test(k))return Math.round(v*10)/10;
- return Math.round(v*2)/2;
+ return Math.round(v*10)/10;
 }
 function setSt(t){$("st").textContent=t}
 function sched(){setSt("Menunggu dilepas…");clearTimeout(tm);tm=setTimeout(flush,700)}

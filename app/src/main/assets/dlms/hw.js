@@ -18,11 +18,25 @@ document.head.append(css);
 const root=document.createElement("div");root.id="hw";root.innerHTML='<div id="hwlcd"><div id="hwl"></div><div id="hwr"></div><div id="hwg"></div></div><div id="hwst"></div><div id="hwk"><i></i></div>';
 document.body.append(root);
 let side=0,m=0,stack=[],editing=false,armed=null;
-const MENU=["HOME","XOVER","ROUTE","MODUL","PRESET","KELUAR"];
+const MENU=["HOME","XOVER","ROUTE","MODUL","PRESET","STEP","KELUAR"];
 const go=fn=>{stack.push({fn,i:0});editing=false};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-function num(label,get,set,d){const lg=d.log&&d.max>100;return{t:label,v:()=>{const v=get();return lg?Math.round(v)+" Hz":String(+v.toFixed(2))},turn:n=>{
- let v=get();if(lg){const x=Math.round(v*Math.pow(1.03,n));v=x==v?v+Math.sign(n):x}else v=+(v+n*d.step).toFixed(3);set(clamp(v,d.min,d.max))}}}
+const STEPS={f:{n:"Frekuensi",u:"Hz",o:[1,10,100,1000],d:10},g:{n:"Gain",u:"dB",o:[.1,.5,1,3],d:.5},t:{n:"Delay",u:"ms",o:[.05,.1,1,10],d:.1},q:{n:"Q",u:"",o:[.1,.5,1],d:.1}};
+let ST={};try{ST=JSON.parse(localStorage.getItem("dlms_step"))||{}}catch(e){}
+const stepOf=k=>STEPS[k].o.includes(ST[k])?ST[k]:STEPS[k].d;
+function cat(l,d){
+ if(/delay/i.test(l))return"t";
+ if(/(^| )Q$/.test(l))return"q";
+ if(d.u=="hz"||/hz|freq/i.test(l))return"f";
+ if(d.u=="db"||/gain|limiter|threshold|makeup|\bdB\b/i.test(l))return"g";
+}
+const steps=()=>Object.keys(STEPS).map(k=>({t:STEPS[k].n,v:()=>stepOf(k)+" "+STEPS[k].u,turn:n=>{
+ const o=STEPS[k].o;ST[k]=o[clamp(o.indexOf(stepOf(k))+Math.sign(n),0,o.length-1)];
+ try{localStorage.setItem("dlms_step",JSON.stringify(ST))}catch(e){}}}));
+function num(label,get,set,d){const lg=d.log&&d.max>100;return{t:label,hint:()=>{const c=cat(label,d);return c?"STEP "+stepOf(c)+" "+STEPS[c].u:""},v:()=>{const v=get();return lg?Math.round(v)+" Hz":String(+v.toFixed(2))},turn:n=>{
+ let v=get();const c=cat(label,d);
+ if(c){set(clamp(+(v+Math.sign(n)*stepOf(c)).toFixed(3),d.min,d.max));return}
+ if(lg){const x=Math.round(v*Math.pow(1.03,n));v=x==v?v+Math.sign(n):x}else v=+(v+n*d.step).toFixed(3);set(clamp(v,d.min,d.max))}}}
 const act=(t,press,v)=>({t,press,v:v&&(()=>v)});
 const apply=()=>act("► TERAPKAN",()=>A.doApply());
 const nodes=()=>A.G.nodes.filter(n=>!A.SCH[n.type].io);
@@ -101,7 +115,7 @@ const preset=()=>[
  act("Simpan crossover",()=>{let i=1;while(USER["Knob "+i]||PR["Knob "+i])i++;USER["Knob "+i]={...P};sv();fillPs();A.say("Tersimpan: Knob "+i)}),
  act("Muat patchbay",()=>go(()=>list("pbpresets",d=>A.loadGraph(d)))),
  act("Simpan patchbay",()=>save("pbpresets",A.G)),apply()];
-const PAGES=[()=>[],xover,route,modul,preset,()=>[act("► Kembali ke tampilan biasa",()=>show_(false))]];
+const PAGES=[()=>[],xover,route,modul,preset,steps,()=>[act("► Kembali ke tampilan biasa",()=>show_(false))]];
 
 function items(){
  const top=stack[stack.length-1],list=(top?top.fn:PAGES[m])();
@@ -116,6 +130,8 @@ function draw(){
  l.style.display=peq?"none":"";r.style.display=peq||home?"none":"";G_.style.display=peq||home?"flex":"none";
  if(home){if(!q("hwsp")){G_.innerHTML='<canvas id="hwsp"></canvas>';spT=setInterval(spDraw,100)}}else{if(spT)spStop();G_.innerHTML=""}
  MENU.forEach((t,i)=>row(l,t,null,i==m?(side?"":"cur"):"dim"));
+ const tp=stack[stack.length-1],ci=side&&tp?list0[tp.i]:null;
+ q("hwst").textContent=editing&&ci&&ci.hint&&ci.hint()||q("st").textContent;
  const list=list0,top=stack[stack.length-1],cur=side&&top?top.i=clamp(top.i,0,list.length-1):-1;
  if(peq){
   const pv=document.createElement("div"),c=document.createElement("div");pv.id="hwpv";c.id="hwc";pv.append(A.peqUI(list.peq));
@@ -129,7 +145,7 @@ function turn(n){
  draw();
 }
 function press(){
- if(!side){if(m==5){show_(false);return}if(m==0)return;side=1;stack=[{fn:PAGES[m],i:1}]}
+ if(!side){if(m==MENU.length-1){show_(false);return}if(m==0)return;side=1;stack=[{fn:PAGES[m],i:1}]}
  else{const it=items()[stack[stack.length-1].i];if(it.turn)editing=!editing;else it.press()}
  draw();
 }
@@ -142,7 +158,7 @@ k.onpointermove=e=>{if(last==null)return;let d=ang(e)-last;d=((d+540)%360)-180;l
 k.onpointerup=()=>{if(last!=null&&moved<8)press();last=null};k.onpointercancel=()=>{last=null};
 function show_(on){if(!on&&spT){spStop();q("hwg").innerHTML=""}root.style.display=on?"flex":"none";try{localStorage.setItem("dlms_knob",on?"1":"")}catch(e){}
  if(on){side=0;stack=[];editing=false;draw()}}
-new MutationObserver(()=>{q("hwst").textContent=q("st").textContent}).observe(q("st"),{childList:true,characterData:true,subtree:true});
+new MutationObserver(()=>{if(editing)return;q("hwst").textContent=q("st").textContent}).observe(q("st"),{childList:true,characterData:true,subtree:true});
 const b=document.createElement("button");b.textContent="Mode Knob";b.onclick=()=>{q("dr").classList.remove("open");show_(true)};
 document.querySelector(".drp").append(b);
 window.HW={turn,press};
