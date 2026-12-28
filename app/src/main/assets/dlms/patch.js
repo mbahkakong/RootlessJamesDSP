@@ -731,7 +731,7 @@ function init(){
  addBar("pb-pal","pb");addBar("mx-add","mix");addBar("ac-add","acc");
  pbBar();svgInit();renderAll();
 }
-window.PBapi={SCH,get G(){return G},title,num,say,changed,doApply,addNode,setLabel,cleanPeq,
+window.PBapi={SCH,peqUI,band:(n,v)=>v?(bandSel[n.id]=v):bandSel[n.id]||1,get G(){return G},title,num,say,changed,doApply,addNode,setLabel,cleanPeq,
  del:n=>{sel={t:"n",id:n.id};delSel()},
  toggle:(a,p,b,i)=>{const k=G.edges.findIndex(e=>e.f[0]==a&&e.f[1]==p&&e.t[0]==b&&e.t[1]==i);
   if(k>=0)G.edges.splice(k,1);else{G.edges.push({f:[a,p],t:[b,i]});if(!topo(G)){G.edges.pop();say("Ditolak: membuat loop");return}}

@@ -27,6 +27,52 @@ class DlmsActivity : BaseActivity() {
     private lateinit var web: WebView
 
     private var exportText: String? = null
+    private var visualizer: android.media.audiofx.Visualizer? = null
+    private var permissionAsked = false
+
+    @Synchronized
+    private fun readSpectrum(): String {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (!permissionAsked) {
+                permissionAsked = true
+                runOnUiThread { requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 71) }
+            }
+            return "perm"
+        }
+        return try {
+            val v = visualizer ?: android.media.audiofx.Visualizer(0).also {
+                visualizer = it
+                it.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1]
+                it.enabled = true
+            }
+            val fft = ByteArray(v.captureSize)
+            if (v.getFft(fft) != android.media.audiofx.Visualizer.SUCCESS) return "err"
+            val binHz = v.samplingRate / 1000.0 / v.captureSize
+            val last = v.captureSize / 2 - 1
+            (0 until 32).joinToString(",") { band ->
+                val from = (40.0 * Math.pow(500.0, band / 32.0) / binHz).toInt().coerceIn(1, last)
+                val to = (40.0 * Math.pow(500.0, (band + 1) / 32.0) / binHz).toInt().coerceIn(from, last)
+                var peak = 0.0
+                for (i in from..to) peak = maxOf(peak, Math.hypot(fft[2 * i].toDouble(), fft[2 * i + 1].toDouble()))
+                (Math.log10(1.0 + peak) / Math.log10(182.0)).toString()
+            }
+        } catch (ex: Exception) {
+            Timber.e(ex, "DLMS spectrum failed")
+            releaseSpectrum()
+            "err"
+        }
+    }
+
+    @Synchronized
+    private fun releaseSpectrum() {
+        visualizer?.release()
+        visualizer = null
+    }
+
+    override fun onStop() {
+        releaseSpectrum()
+        super.onStop()
+    }
 
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
@@ -220,6 +266,13 @@ class DlmsActivity : BaseActivity() {
                 }
             }
         }
+
+        /** 32 pita spektrum 0..1 dari output global, atau "perm"/"err". */
+        @JavascriptInterface
+        fun spectrum(): String = readSpectrum()
+
+        @JavascriptInterface
+        fun spectrumStop() = releaseSpectrum()
 
         @JavascriptInterface
         fun openStandard() {
