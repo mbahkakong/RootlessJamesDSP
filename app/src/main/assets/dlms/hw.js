@@ -2,40 +2,60 @@
 (function(){
 const A=window.PBapi,q=id=>document.getElementById(id),hasA=!!window.Android;
 const css=document.createElement("style");css.textContent=`
-#hw{position:fixed;inset:0;z-index:99;background:#1b1d21;display:none;flex-direction:column;padding:10px;gap:8px;box-sizing:border-box;touch-action:none;user-select:none;font:14px monospace}
-#hwlcd{flex:0 0 28vh;min-height:0;display:flex;background:#062a5e;color:#cfe6ff;border:6px solid #000;border-radius:8px;overflow:hidden}
-#hwl,#hwr{overflow:hidden;padding:4px}#hwl{width:31%;border-right:2px solid #cfe6ff}#hwr{flex:1}
+#hw{position:fixed;inset:0;z-index:99;background:var(--case,#1b1d21);display:none;flex-direction:column;padding:10px;gap:8px;box-sizing:border-box;touch-action:none;user-select:none;font:14px monospace}
+#hwlcd{flex:0 0 28vh;min-height:0;display:flex;background:var(--lcd,#062a5e);color:var(--lt,#cfe6ff);border:6px solid #000;border-radius:8px;overflow:hidden}
+#hwl,#hwr{overflow:hidden;padding:4px}#hwl{width:31%;border-right:2px solid var(--lt,#cfe6ff)}#hwr{flex:1}
 #hw .it{display:flex;justify-content:space-between;gap:6px;padding:3px 4px;white-space:nowrap}
-#hw .cur{background:#cfe6ff;color:#062a5e}#hw .dim{opacity:.45}#hw .ed b{background:#ffd34d;color:#000;padding:0 3px}
+#hw .cur{background:var(--lt,#cfe6ff);color:var(--lcd,#062a5e)}#hw .dim{opacity:.45}#hw .ed b{background:#ffd34d;color:#000;padding:0 3px}
 #hwst{margin-top:auto;color:#ffd34d;text-align:center;min-height:18px}
 #hwk{width:min(52vw,30vh);aspect-ratio:1;margin:0 auto 12px;border-radius:50%;background:radial-gradient(circle,#555 0 55%,#222 57%,#777 68%,#111);position:relative}
 #hwk i{position:absolute;left:47%;top:9%;width:6%;height:17%;border-radius:4px;background:#fff}`;
 css.textContent+=`#hwg{flex:1;min-width:0;display:none;flex-direction:column;overflow:hidden}
 #hwpv{pointer-events:none;flex:1;min-height:0;overflow:hidden}#hwpv .rkh,#hwpv .rkb>:nth-child(n+4){display:none}#hwpv .rkb{padding:3px}#hwpv .lcd{font-size:11px;padding:3px;margin:0 0 3px}#hwpv canvas{height:calc(28vh - 122px)!important;min-height:70px;margin:0}#hwpv .chips{margin:3px 0 0}#hwpv .chips *{padding:2px 0;min-height:0;height:24px}#hwpv .rk{margin:0;border:0}
-#hwc{display:flex;gap:4px;overflow:hidden;padding:4px;flex:none}#hwc span{white-space:nowrap;padding:5px 7px;border:1px solid #cfe6ff}#hwc .cur{background:#cfe6ff;color:#062a5e}#hwc .ed{background:#ffd34d;color:#000}
+#hwc{display:flex;gap:4px;overflow:hidden;padding:4px;flex:none}#hwc span{white-space:nowrap;padding:5px 7px;border:1px solid var(--lt,#cfe6ff)}#hwc .cur{background:var(--lt,#cfe6ff);color:var(--lcd,#062a5e)}#hwc .ed{background:#ffd34d;color:#000}
 #hwsp{width:100%;height:100%}`;
 document.head.append(css);
 const root=document.createElement("div");root.id="hw";root.innerHTML='<div id="hwlcd"><div id="hwl"></div><div id="hwr"></div><div id="hwg"></div></div><div id="hwst"></div><div id="hwk"><i></i></div>';
 document.body.append(root);
 let side=0,m=0,stack=[],editing=false,armed=null;
-const MENU=["HOME","XOVER","ROUTE","MODUL","PRESET","STEP","KELUAR"];
+/* warna latar: [nama, latar, panel, garis, layar LCD, teks LCD, badan mode knob] */
+const THEMES=[["Bawaan"],["Hitam","#000000","#121212","#2a2a2a","#000000","#e8e8e8","#0a0a0a"],
+ ["Biru","#08162e","#102341","#27436e","#062a5e","#cfe6ff","#0d1b33"],["Hijau","#07180f","#0f2a1b","#24523a","#0b2a17","#9dffb0","#0c1f14"],
+ ["Merah","#1c0809","#2e1012","#5a2528","#3a0a0d","#ffd0cc","#220b0d"],["Ungu","#140a22","#231238","#46286b","#25104a","#e5d4ff","#180d2a"],
+ ["Amber","#171003","#281c06","#5a420f","#2b1c00","#ffc14d","#1d1404"]];
+let theme="Bawaan";try{theme=localStorage.getItem("dlms_bg")||theme}catch(e){}
+function setTheme(name){
+ const c=THEMES.find(x=>x[0]==name)||THEMES[0],h=document.documentElement.style,base=c[0]=="Bawaan";theme=c[0];
+ const set=(k,v)=>v?h.setProperty(k,v):h.removeProperty(k);
+ set("--bg",c[1]);set("--pn",c[2]);set("--gr",c[1]);set("--bd",c[3]);set("--grid",c[3]);set("--tx",base?"":"#eef0f4");set("--mu",base?"":"#a4adbd");
+ set("--lcd",c[4]);set("--lt",c[5]);set("--case",c[6]);
+ try{localStorage.setItem("dlms_bg",theme)}catch(e){}
+ readC();render();if(window.PB)PB.enter();
+}
+const colors=()=>THEMES.map(c=>act((c[0]==theme?"(•) ":"( ) ")+c[0],()=>setTheme(c[0])));
+const MENU=["HOME","XOVER","ROUTE","MODUL","PRESET","WARNA","KELUAR"];
 const go=fn=>{stack.push({fn,i:0});editing=false};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const STEPS={f:{n:"Frekuensi",u:"Hz",o:[1,10,100,1000],d:10},g:{n:"Gain",u:"dB",o:[.1,.5,1,3],d:.5},t:{n:"Delay",u:"ms",o:[.05,.1,1,10],d:.1},q:{n:"Q",u:"",o:[.1,.5,1],d:.1}};
 let ST={};try{ST=JSON.parse(localStorage.getItem("dlms_step"))||{}}catch(e){}
-const stepOf=k=>STEPS[k].o.includes(ST[k])?ST[k]:STEPS[k].d;
+let sc="xo";
+const stepOf=(k,s)=>STEPS[k].o.includes(ST[s+k])?ST[s+k]:STEPS[k].d;
 function cat(l,d){
  if(/delay/i.test(l))return"t";
  if(/(^| )Q$/.test(l))return"q";
  if(d.u=="hz"||/hz|freq/i.test(l))return"f";
  if(d.u=="db"||/gain|limiter|threshold|makeup|\bdB\b/i.test(l))return"g";
 }
-const steps=()=>Object.keys(STEPS).map(k=>({t:STEPS[k].n,v:()=>stepOf(k)+" "+STEPS[k].u,turn:n=>{
- const o=STEPS[k].o;ST[k]=o[clamp(o.indexOf(stepOf(k))+Math.sign(n),0,o.length-1)];
- try{localStorage.setItem("dlms_step",JSON.stringify(ST))}catch(e){}}}));
-function num(label,get,set,d){const lg=d.log&&d.max>100;return{t:label,hint:()=>{const c=cat(label,d);return c?"STEP "+stepOf(c)+" "+STEPS[c].u:""},v:()=>{const v=get();return lg?Math.round(v)+" Hz":String(+v.toFixed(2))},turn:n=>{
- let v=get();const c=cat(label,d);
- if(c){set(clamp(+(v+Math.sign(n)*stepOf(c)).toFixed(3),d.min,d.max));return}
+function withSteps(items,s){
+ const cats=[...new Set(items.map(x=>x.cat).filter(Boolean))];
+ const r=[...cats.map(k=>({t:"STEP "+STEPS[k].n,v:()=>stepOf(k,s)+" "+STEPS[k].u,turn:n=>{
+  const o=STEPS[k].o;ST[s+k]=o[clamp(o.indexOf(stepOf(k,s))+Math.sign(n),0,o.length-1)];
+  try{localStorage.setItem("dlms_step",JSON.stringify(ST))}catch(e){}}})),...items];
+ r.peq=items.peq;return r;
+}
+function num(label,get,set,d){const lg=d.log&&d.max>100,s=sc,c=cat(label,d);return{cat:c,t:label,hint:()=>c?"STEP "+stepOf(c,s)+" "+STEPS[c].u:"",v:()=>{const v=get();return lg?Math.round(v)+" Hz":String(+v.toFixed(2))},turn:n=>{
+ let v=get();
+ if(c){set(clamp(+(v+Math.sign(n)*stepOf(c,s)).toFixed(3),d.min,d.max));return}
  if(lg){const x=Math.round(v*Math.pow(1.03,n));v=x==v?v+Math.sign(n):x}else v=+(v+n*d.step).toFixed(3);set(clamp(v,d.min,d.max))}}}
 const act=(t,press,v)=>({t,press,v:v&&(()=>v)});
 const apply=()=>act("► TERAPKAN",()=>A.doApply());
@@ -46,20 +66,20 @@ function xover(){
  let ok=true;try{ok=JSON.parse(Android.getState()).params.some(p=>p.k=="xbyp")}catch(e){}
  if(!ok)return[act("► Aktifkan crossover",()=>q("xo-tpl").click())];
  let head="";try{head=Android.readAsset("Liveprog/dlms_pro.eel")}catch(e){}
- const items=[],re=/^\/\/(\w+):[^<\n]*<([-\d.]+),([-\d.]+),([-\d.]+)>(.*)$/gm;let x;
+ sc="xo";const items=[],re=/^\/\/(\w+):[^<\n]*<([-\d.]+),([-\d.]+),([-\d.]+)>(.*)$/gm;let x;
  while((x=re.exec(head))){const[,k,min,max,step,l]=x;if(!(k in P))continue;
-  items.push(num(l.split(/ \d| dB per/)[0].replace("MidHigh","Hi").replace("polaritas","pol.").replace(" freq Hz"," freq").replace(" gain dB"," gain").slice(0,18),()=>P[k],v=>{P[k]=v;flush();render()},{min:+min,max:+max,step:+step,log:/^(fc|shpf|hlpf|[sh]\df)$/.test(k)}))}
- return items;
+  items.push(num(l.split(/ \d| dB per/)[0].replace("MidHigh","Hi").replace("polaritas","pol.").replace(" freq Hz"," freq").replace(" gain dB"," gain").slice(0,18),()=>P[k],v=>{P[k]=v;sched();render()},{min:+min,max:+max,step:+step,log:/^(fc|shpf|hlpf|[sh]\df)$/.test(k)}))}
+ return withSteps(items,"xo");
 }
 function params(n){return()=>{
  if(!A.G.nodes.includes(n))return[act("Modul sudah dihapus",()=>{})];
- if(n.type=="peq")return peqItems(n);
+ sc=n.id;if(n.type=="peq")return withSteps(peqItems(n),n.id);
  const items=A.SCH[n.type].p.map(d=>num(d.l.replace(/ (\d=|0=).*/,""),()=>n.p[d.k],v=>{n.p[d.k]=v;A.changed(false)},d));
  items.push(num("Nomor #",()=>A.num(n),v=>A.setLabel(n,n.name,v),{min:1,max:999,step:1}));
  if(n.type=="peq")items.push(act("Muat preset PEQ",()=>go(()=>list("peqpresets",d=>{Object.assign(n.p,A.cleanPeq(d));A.changed(false)}))),
   act("Simpan preset PEQ",()=>save("peqpresets",Object.assign({},n.p))));
  items.push(apply(),act(armed==n?"Tekan lagi: HAPUS":"Hapus modul",()=>{if(armed!=n){armed=n;return}armed=null;A.del(n);stack.pop()}));
- return items;
+ return withSteps(items,n.id);
 }}
 function peqItems(n){
  const b=()=>A.band(n),d=k=>A.SCH.peq.p.find(x=>x.k==k+b()),p=(l,k,o)=>num(l,()=>n.p[k+b()],v=>{n.p[k+b()]=v;A.changed(false)},o||d(k));
@@ -77,7 +97,7 @@ let spT=null;
 function spStop(){clearInterval(spT);spT=null;if(hasA&&Android.spectrumStop)Android.spectrumStop()}
 function spDraw(){
  const c=q("hwsp");if(!c||document.hidden)return;
- const r=c.getBoundingClientRect(),g=c.getContext("2d");c.width=r.width;c.height=r.height;g.font="12px monospace";g.fillStyle="#cfe6ff";
+ const r=c.getBoundingClientRect(),g=c.getContext("2d");c.width=r.width;c.height=r.height;g.font="12px monospace";g.fillStyle=getComputedStyle(root).getPropertyValue("--lt").trim()||"#cfe6ff";
  const s=hasA&&Android.spectrum?Android.spectrum():"err";
  if(s=="perm"){g.fillText("Izinkan akses mikrofon/audio",8,20);return}
  const v=s.split(",").map(Number);
@@ -115,7 +135,7 @@ const preset=()=>[
  act("Simpan crossover",()=>{let i=1;while(USER["Knob "+i]||PR["Knob "+i])i++;USER["Knob "+i]={...P};sv();fillPs();A.say("Tersimpan: Knob "+i)}),
  act("Muat patchbay",()=>go(()=>list("pbpresets",d=>A.loadGraph(d)))),
  act("Simpan patchbay",()=>save("pbpresets",A.G)),apply()];
-const PAGES=[()=>[],xover,route,modul,preset,steps,()=>[act("► Kembali ke tampilan biasa",()=>show_(false))]];
+const PAGES=[()=>[],xover,route,modul,preset,colors,()=>[act("► Kembali ke tampilan biasa",()=>show_(false))]];
 
 function items(){
  const top=stack[stack.length-1],list=(top?top.fn:PAGES[m])();
@@ -161,6 +181,11 @@ function show_(on){if(!on&&spT){spStop();q("hwg").innerHTML=""}root.style.displa
 new MutationObserver(()=>{if(editing)return;q("hwst").textContent=q("st").textContent}).observe(q("st"),{childList:true,characterData:true,subtree:true});
 const b=document.createElement("button");b.textContent="Mode Knob";b.onclick=()=>{q("dr").classList.remove("open");show_(true)};
 document.querySelector(".drp").append(b);
+const sw=document.createElement("select");sw.style.cssText="width:100%;margin-top:6px";
+THEMES.forEach(c=>{const o=document.createElement("option");o.value=c[0];o.textContent="Latar: "+c[0];sw.append(o)});
+sw.onchange=()=>setTheme(sw.value);document.querySelector(".drp").append(sw);
+setTheme(theme);sw.value=theme;
+q("hb").addEventListener("click",()=>sw.value=theme);
 window.HW={turn,press};
 try{if(localStorage.getItem("dlms_knob"))show_(true)}catch(e){}
 })();

@@ -270,10 +270,11 @@ function refreshBtns(){
  document.querySelectorAll(".apply").forEach(b=>{const on=dirty||!applied;b.className="apply"+(on?" on":"");b.textContent=on?"Terapkan perubahan":"Sudah diterapkan"});
  document.querySelectorAll(".led-ap").forEach(l=>l.classList.toggle("lit",applied&&!dirty));
 }
+let lastAp=0;
 function changed(struct){
  store();
  if(struct||!applied||dirty){dirty=true;say("Belum diterapkan");refreshBtns();return}
- say("Menerapkan…");clearTimeout(tmr);tmr=setTimeout(doApply,600);
+ clearTimeout(tmr);tmr=setTimeout(()=>{lastAp=Date.now();doApply()},Math.max(0,150-(Date.now()-lastAp)));
 }
 function dims(){let w=900,h=560;G.nodes.forEach(n=>{w=Math.max(w,n.x+W+30);h=Math.max(h,n.y+nh(n)+30)});return{w,h}}
 function freeSpot(type){

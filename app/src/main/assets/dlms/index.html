@@ -187,9 +187,10 @@ function qz(k,v){
  return Math.round(v*10)/10;
 }
 function setSt(t){$("st").textContent=t}
-function sched(){setSt("Menunggu dilepas…");clearTimeout(tm);tm=setTimeout(flush,700)}
+let lastFl=0;
+function sched(){clearTimeout(tm);tm=setTimeout(flush,Math.max(0,150-(Date.now()-lastFl)))}
 function flush(){
- clearTimeout(tm);tm=null;const o={};for(const k in P)o[k]=qz(k,P[k]);
+ clearTimeout(tm);tm=null;lastFl=Date.now();const o={};for(const k in P)o[k]=qz(k,P[k]);
  if(hasA){try{Android.apply(JSON.stringify(o));setSt("Diterapkan ✓")}catch(e){setSt("Gagal: "+e)}}
  else setSt("Pratinjau (di luar aplikasi)");
 }
