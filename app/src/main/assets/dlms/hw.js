@@ -11,7 +11,7 @@ const css=document.createElement("style");css.textContent=`
 #hwk{width:min(52vw,30vh);aspect-ratio:1;margin:0 auto 12px;border-radius:50%;background:radial-gradient(circle,#555 0 55%,#222 57%,#777 68%,#111);position:relative}
 #hwk i{position:absolute;left:47%;top:9%;width:6%;height:17%;border-radius:4px;background:#fff}`;
 css.textContent+=`#hwg{flex:1;min-width:0;display:none;flex-direction:column;overflow:hidden}
-#hwpv{flex:1;min-height:0;overflow:hidden}#hwpv .rkh,#hwpv .rkb>:nth-child(n+4){display:none}#hwpv .rkb{padding:3px}#hwpv .lcd{font-size:11px;padding:3px;margin:0 0 3px}#hwpv canvas{height:calc(28vh - 122px)!important;min-height:70px;margin:0}#hwpv .chips{margin:3px 0 0}#hwpv .chips *{padding:2px 0;min-height:0;height:24px}#hwpv .rk{margin:0;border:0}
+#hwpv{pointer-events:none;flex:1;min-height:0;overflow:hidden}#hwpv .rkh,#hwpv .rkb>:nth-child(n+4){display:none}#hwpv .rkb{padding:3px}#hwpv .lcd{font-size:11px;padding:3px;margin:0 0 3px}#hwpv canvas{height:calc(28vh - 122px)!important;min-height:70px;margin:0}#hwpv .chips{margin:3px 0 0}#hwpv .chips *{padding:2px 0;min-height:0;height:24px}#hwpv .rk{margin:0;border:0}
 #hwc{display:flex;gap:4px;overflow:hidden;padding:4px;flex:none}#hwc span{white-space:nowrap;padding:5px 7px;border:1px solid #cfe6ff}#hwc .cur{background:#cfe6ff;color:#062a5e}#hwc .ed{background:#ffd34d;color:#000}
 #hwsp{width:100%;height:100%}`;
 document.head.append(css);
@@ -49,8 +49,8 @@ function params(n){return()=>{
 }}
 function peqItems(n){
  const b=()=>A.band(n),d=k=>A.SCH.peq.p.find(x=>x.k==k+b()),p=(l,k,o)=>num(l,()=>n.p[k+b()],v=>{n.p[k+b()]=v;A.changed(false)},o||d(k));
- /* freq, gain, dan band diatur dengan menyentuh grafik */
- const items=[p("Q","q"),p("TIPE","t",{min:0,max:2,step:1}),
+ /* titik grafik diatur dengan knob: pilih ATUR, putar, tekan lagi untuk selesai */
+ const items=[num("BAND",b,v=>A.band(n,Math.round(v)),{min:1,max:6,step:1}),p("ATUR FREQ","f"),p("ATUR GAIN","g"),p("ATUR Q","q"),p("TIPE","t",{min:0,max:2,step:1}),
   act("RESET",()=>{n.p["g"+b()]=0;n.p["q"+b()]=1;A.changed(false)}),
   act("MUAT",()=>go(()=>list("peqpresets",x=>{Object.assign(n.p,A.cleanPeq(x));A.changed(false)}))),
   act("SIMPAN",()=>save("peqpresets",Object.assign({},n.p))),apply(),
