@@ -15,7 +15,7 @@ css.textContent+=`#hwg{flex:1;min-width:0;display:none;flex-direction:column;ove
 #hwc{display:flex;gap:4px;overflow:hidden;padding:4px;flex:none}#hwc span{white-space:nowrap;padding:5px 7px;border:1px solid var(--lt,#cfe6ff)}#hwc .cur{background:var(--lt,#cfe6ff);color:var(--lcd,#062a5e)}#hwc .ed{background:#ffd34d;color:#000}
 #hwsp{width:100%;height:100%}`;
 document.head.append(css);
-const root=document.createElement("div");root.id="hw";root.innerHTML='<div id="hwlcd"><div id="hwl"></div><div id="hwr"></div><div id="hwg"></div></div><div id="hwst"></div><div id="hwk"><i></i></div>';
+const root=document.createElement("div");root.id="hw";root.innerHTML='<div id="hwlcd"><div id="hwl"></div><div id="hwr"></div><div id="hwg"></div><div id="hwst"></div></div><div id="hwk"><i></i></div>';
 document.body.append(root);
 css.textContent+=`#hw.hz #hwlcd{flex-direction:column;position:relative;background:radial-gradient(circle,#ffffff14 1px,transparent 1.5px) 0 0/14px 14px,linear-gradient(160deg,var(--lcd,#062a5e),#000)}
 #hw.hz #hwl{width:auto;flex:none;display:flex;position:relative;border:0;border-bottom:1px solid var(--lt,#cfe6ff);padding:4px 40%}
@@ -69,7 +69,7 @@ const stepOf=(k,s)=>STEPS[k].o.includes(ST[s+k])?ST[s+k]:STEPS[k].d;
 function cat(l,d){
  if(/delay/i.test(l))return"t";
  if(/(^| )Q$/.test(l))return"q";
- if(d.u=="hz"||/hz|freq/i.test(l))return"f";
+ if(d.u=="hz"||/hz|freq/i.test(l))return d.max>100?"f":undefined;
  if(d.u=="db"||/gain|limiter|threshold|makeup|\bdB\b/i.test(l))return"g";
 }
 function withSteps(items,s){
@@ -213,7 +213,10 @@ document.querySelector(".drp").append(b);
 const sw=document.createElement("select");sw.style.cssText="width:100%;margin-top:6px";
 THEMES.forEach(c=>{const o=document.createElement("option");o.value=c[0];o.textContent="Latar: "+c[0];sw.append(o)});
 sw.onchange=()=>setTheme(sw.value);document.querySelector(".drp").append(sw);
-setAnim(anim);setModel(model);setTheme(theme);sw.value=theme;
+setAnim(anim);setModel(model);css.textContent+=`#hwlcd{position:relative;padding-bottom:19px}
+#hwlcd>#hwst{position:absolute;left:0;right:0;bottom:0;z-index:2;height:19px;min-height:0;margin:0;font-size:12px;line-height:19px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:#000a}
+#hwk{margin-top:auto}#hwpv canvas{height:calc(28vh - 141px)!important;min-height:60px}`;
+setTheme(theme);sw.value=theme;
 q("hb").addEventListener("click",()=>sw.value=theme);
 window.HW={turn,press};
 try{if(localStorage.getItem("dlms_knob"))show_(true)}catch(e){}

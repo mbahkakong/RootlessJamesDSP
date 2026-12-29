@@ -46,7 +46,63 @@ SCH.comp={t:"Kompresor",ins:["in"],outs:["out"],cat:"acc",p:[
  {k:"rw",l:"RMS window ms",d:100,min:10,max:500,step:1,log:1}]};
 SCH.apf={t:"All-pass",ins:["in"],outs:["out"],cat:"acc",p:[{k:"f",l:"Frekuensi Hz",d:100,min:20,max:2000,step:1,log:1,u:"hz"},{k:"q",l:"Q",d:0.7,min:.3,max:4,step:.1}]};
 SCH.matrix={t:"Matrix 4x2",ins:["1","2","3","4"],outs:["1","2"],cat:"acc",p:matP()};
+/* ---------- efek ---------- */
+const P_=(k,s,d,min,max,step,u)=>({k,s,l:s+(u=="db"?" dB":u?" "+u:""),d,min,max,step,u});
+const MX=d=>P_("mx","Mix",d,0,1,.05);
+/* c: x=masukan, o=keluaran, p=parameter, z=state, al=alokasi memori */
+const mod=(base,dep,fbk)=>c=>{const{x,o,p,z,al,R}=c,b=al(8192);
+ R(`${z("b")}=${b}; ${z("i")}=${x}; ${z("ph")}+=${p("rt")}/srate; ${z("ph")}>=1?(${z("ph")}-=1);`,
+ `${z("d")}=min((${base}+${p("dp")}*${dep}*(1+sin(2*$pi*${z("ph")})))*0.001*srate,8000); ${z("r")}=${z("w")}-${z("d")}; ${z("r")}<0?(${z("r")}+=8192);`,
+ `${z("a")}=floor(${z("r")}); ${z("f")}=${z("r")}-${z("a")}; ${z("n")}=${z("a")}+1; ${z("n")}>=8192?(${z("n")}=0);`,
+ `${z("y")}=${z("b")}[${z("a")}]*(1-${z("f")})+${z("b")}[${z("n")}]*${z("f")};`,
+ `${z("b")}[${z("w")}]=${z("i")}${fbk?`+${z("y")}*${p("fb")}`:""}; ${z("w")}+=1; ${z("w")}>=8192?(${z("w")}=0);`,
+ `${o}=${z("i")}*(1-${p("mx")})+${z("y")}*${p("mx")};`)};
+const echoFx=c=>{const{x,o,p,z,al,R}=c,b=al(96000);
+ R(`${z("b")}=${b}; ${z("i")}=${x}; ${z("d")}=max(1,min(floor(${p("tm")}*0.001*srate),95999));`,
+ `${z("r")}=${z("w")}-${z("d")}; ${z("r")}<0?(${z("r")}+=96000); ${z("y")}=${z("b")}[${z("r")}];`,
+ `${z("lp")}+=(${z("y")}-${z("lp")})*(1-${p("dm")}); ${z("b")}[${z("w")}]=${z("i")}+${z("lp")}*${p("fb")}; ${z("w")}+=1; ${z("w")}>=96000?(${z("w")}=0);`,
+ `${o}=${z("i")}+${z("y")}*${p("mx")};`)};
+const reverbFx=c=>{const{x,o,p,z,al,R}=c,L=[1557,1617,1491,1422,225,556];
+ R(`${z("i")}=${x}; ${z("s")}=0;`);
+ L.forEach((n,i)=>{const b=al(n),q=z("q"+i),y=z("y"+i);R(`${z("b"+i)}=${b}; ${y}=${z("b"+i)}[${q}];`);
+  if(i<4)R(`${z("lp"+i)}+=(${y}-${z("lp"+i)})*(1-${p("dm")}); ${z("b"+i)}[${q}]=${z("i")}+${z("lp"+i)}*${p("sz")}; ${z("s")}+=${y}*0.25;`);
+  else R(`${z("b"+i)}[${q}]=${z("s")}+${y}*0.5; ${z("s")}=${y}-${z("s")}*0.5;`);
+  R(`${q}+=1; ${q}>=${n}?(${q}=0);`)});
+ R(`${o}=${z("i")}*(1-${p("mx")})+${z("s")}*${p("mx")};`)};
+const FXDEF={
+ echo:["Echo",[P_("tm","Delay",300,20,1000,1,"ms"),P_("fb","Feedback",.35,0,.9,.05),P_("dm","Redam",.3,0,.9,.05),MX(.4)],echoFx],
+ reverb:["Reverb",[P_("sz","Ukuran",.8,.5,.95,.01),P_("dm","Redam",.3,0,.9,.05),MX(.3)],reverbFx],
+ chorus:["Chorus",[P_("rt","Rate",.8,.05,5,.05,"Hz"),P_("dp","Depth",.5,0,1,.05),MX(.5)],mod(12,4,0)],
+ flanger:["Flanger",[P_("rt","Rate",.3,.05,5,.05,"Hz"),P_("dp","Depth",.7,0,1,.05),P_("fb","Feedback",.5,0,.9,.05),MX(.5)],mod(.5,3,1)],
+ vibrato:["Vibrato",[P_("rt","Rate",5,.5,12,.1,"Hz"),P_("dp","Depth",.3,0,1,.05),MX(1)],mod(1,2,0)],
+ tremolo:["Tremolo",[P_("rt","Rate",5,.5,20,.1,"Hz"),P_("dp","Depth",.6,0,1,.05)],({x,o,p,z,R})=>
+  R(`${z("ph")}+=${p("rt")}/srate; ${z("ph")}>=1?(${z("ph")}-=1); ${o}=(${x})*(1-${p("dp")}*0.5*(1+sin(2*$pi*${z("ph")})));`)],
+ ring:["Ring Mod",[P_("fq","Freq",200,20,2000,1,"Hz"),MX(.5)],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("ph")}+=${p("fq")}/srate; ${z("ph")}>=1?(${z("ph")}-=1); ${o}=${z("i")}*(1-${p("mx")}+${p("mx")}*sin(2*$pi*${z("ph")}));`)],
+ phaser:["Phaser",[P_("rt","Rate",.5,.05,5,.05,"Hz"),P_("dp","Depth",.8,0,1,.05),MX(.5)],({x,o,p,z,R})=>{
+  R(`${z("i")}=${x}; ${z("ph")}+=${p("rt")}/srate; ${z("ph")}>=1?(${z("ph")}-=1); ${z("k")}=$pi*(300+1500*${p("dp")}*(1+sin(2*$pi*${z("ph")})))/srate; ${z("t")}=sin(${z("k")})/sin($pi/2-${z("k")}); ${z("a")}=(${z("t")}-1)/(${z("t")}+1); ${z("s")}=${z("i")};`);
+  [0,1,2,3].forEach(i=>R(`${z("y")}=${z("a")}*${z("s")}+${z("m"+i)}; ${z("m"+i)}=${z("s")}-${z("a")}*${z("y")}; ${z("s")}=${z("y")};`));
+  R(`${o}=${z("i")}*(1-${p("mx")})+${z("s")}*${p("mx")};`)}],
+ wah:["Auto Wah",[P_("sn","Sensitivitas",4,1,10,.5),P_("q","Q",4,1,10,.5),MX(.8)],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("e")}+=(abs(${z("i")})-${z("e")})*0.002; ${z("f")}=2*sin($pi*min(300+${z("e")}*${p("sn")}*1500,4000)/srate);`,
+  `${z("lo")}+=${z("f")}*${z("bp")}; ${z("bp")}+=${z("f")}*(${z("i")}-${z("lo")}-${z("bp")}/${p("q")}); ${o}=${z("i")}*(1-${p("mx")})+${z("bp")}*${p("mx")};`)],
+ drive:["Overdrive",[P_("dr","Drive",5,1,30,.5),P_("lv","Level",-6,-24,6,.5,"db"),MX(1)],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("y")}=${z("i")}*${p("dr")}; ${z("y")}=${z("y")}/(1+abs(${z("y")})); ${o}=${z("i")}*(1-${p("mx")})+${z("y")}*10^(${p("lv")}/20)*${p("mx")};`)],
+ fuzz:["Fuzz",[P_("dr","Drive",15,1,50,1),P_("cl","Clip",.4,.05,1,.05)],({x,o,p,z,R})=>
+  R(`${o}=max(-${p("cl")},min(${p("cl")},(${x})*${p("dr")}));`)],
+ crush:["Bitcrusher",[P_("bt","Bit",8,2,16,1),P_("dv","Downsample",4,1,32,1),MX(1)],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("c")}+=1; ${z("c")}>=${p("dv")}?(${z("c")}=0; ${z("s")}=2^(${p("bt")}-1); ${z("h")}=floor(${z("i")}*${z("s")}+0.5)/${z("s")}); ${o}=${z("i")}*(1-${p("mx")})+${z("h")}*${p("mx")};`)],
+ bass:["Bass Enhancer",[P_("fq","Freq",100,40,250,5,"Hz"),P_("am","Amount",.5,0,2,.05)],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("k")}=1-exp(-2*$pi*${p("fq")}/srate); ${z("a")}+=(${z("i")}-${z("a")})*${z("k")}; ${z("b")}+=(${z("a")}-${z("b")})*${z("k")}; ${z("y")}=${z("b")}*4; ${o}=${z("i")}+${z("y")}/(1+abs(${z("y")}))*${p("am")};`)],
+ exciter:["Exciter",[P_("fq","Freq",3000,1000,10000,100,"Hz"),P_("am","Amount",.3,0,1,.05)],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("a")}+=(${z("i")}-${z("a")})*(1-exp(-2*$pi*${p("fq")}/srate)); ${z("y")}=(${z("i")}-${z("a")})*6; ${o}=${z("i")}+${z("y")}/(1+abs(${z("y")}))*${p("am")};`)],
+ gate:["Noise Gate",[P_("th","Threshold",-50,-80,-10,1,"db"),P_("re","Release",150,10,1000,10,"ms")],({x,o,p,z,R})=>
+  R(`${z("i")}=${x}; ${z("e")}=max(abs(${z("i")}),${z("e")}*exp(-1/(0.02*srate))); ${z("t")}=${z("e")}>10^(${p("th")}/20);`,
+  `${z("g")}+=(${z("t")}-${z("g")})*(${z("t")}?0.02:1-exp(-1/(${p("re")}*0.001*srate))); ${o}=${z("i")}*${z("g")};`)]
+};
+Object.entries(FXDEF).forEach(([k,[t,p]])=>SCH[k]={t,ins:["in"],outs:["out"],cat:"acc",p});
 const ADD={mix:["mix4","mixer"],acc:["peq","geq","filt","xover","gain","delay","comp","limiter","apf","matrix"],pb:["mix4","mixer","peq","geq","filt","xover","gain","delay","comp","limiter","apf","matrix"]};
+ADD.acc.push(...Object.keys(FXDEF));if(ADD.pb!==ADD.acc)ADD.pb.push(...Object.keys(FXDEF));
 const r3=v=>+(+v).toFixed(3);
 
 /* ---------- graf ---------- */
@@ -148,7 +204,8 @@ function gen(G){
   case"matrix":for(let i=1;i<=4;i++)for(let o=1;o<=2;o++)NI.push(`${v("k"+i+o)} = ${v("g"+i+o)}<-59.5 ? 0 : 10^(${v("g"+i+o)}/20);`);
    [1,2].forEach(o=>R.push(`${S(id,""+o)} = `+[1,2,3,4].map(i=>`(${inx(n,""+i)})*${v("k"+i+o)}`).join(" + ")+";"));break;
   case"limiter":NI.push(`${v("en")} = ${v("t")}<-0.01; ${v("th")} = 10^(${v("t")}/20); ${v("e")} = 1;`);
-   R.push(`${v("v")} = ${inx(n,"in")};`,`${v("en")} ? (${v("a")} = abs(${v("v")}); ${v("a")} = ${v("a")}>${v("th")} ? ${v("th")}/${v("a")} : 1; ${v("a")}<${v("e")} ? (${v("e")} = ${v("a")}) : (${v("e")} = ${v("e")}+(${v("a")}-${v("e")})*rel); ${v("v")} *= ${v("e")});`,`${S(id,"out")} = ${v("v")};`);break;
+   R.push(`${v("v")} = ${inx(n,"in")};`,`${v("en")} ? (${v("a")} = abs(${v("v")}); ${v("a")} = ${v("a")}>${v("th")} ? ${v("th")}/${v("a")} : 1; ${v("a")}<${v("e")} ? (${v("e")} = ${v("a")}) : (${v("e")} = ${v("e")}+(${v("a")}-${v("e")})*rel); ${v("v")} *= ${v("e")});`,`${S(id,"out")} = ${v("v")};`);break;break;
+  default:if(FXDEF[n.type])FXDEF[n.type][2]({x:inx(n,"in"),o:S(id,"out"),p:v,z:k=>v("z_"+k),al,R:(...a)=>R.push(...a)});
   }});
  const text=`desc: DLMS Patchbay
 //tags: dlms patchbay
@@ -516,6 +573,8 @@ function rackUI(n){
   knob(row,pk(n,"f",{label:"FREQ",min:20,max:20000,step:1,log:1,ring:A,big:1,fmt:hzfm}));
   segs(b,"SLOPE dB/OKT",[[1,"12"],[2,"24"],[3,"48"]],()=>n.p.s,v=>n.p.s=v);
   b.append(el("div","lcd v","OUT: LOW + HIGH"));
+ }else if(FXDEF[n.type]){
+  SCH[n.type].p.forEach(d=>knob(row,pk(n,d.k,{label:d.s.toUpperCase().slice(0,8),min:d.min,max:d.max,step:d.step,ring:A,fmt:x=>String(+x.toFixed(2))})));
  }else if(n.type=="gain"){
   knob(row,pk(n,"g",{label:"GAIN",min:-40,max:12,step:.5,ring:A,big:1,fmt:v=>dbf(v)+" dB"}));
   const bt=el("div","sw2");sw(bt,"POL Ø",()=>n.p.p>.5,v=>n.p.p=v?1:0,"");sw(bt,"MUTE",()=>n.p.m>.5,v=>n.p.m=v?1:0,"red");row.append(bt);
