@@ -17,6 +17,18 @@ css.textContent+=`#hwg{flex:1;min-width:0;display:none;flex-direction:column;ove
 document.head.append(css);
 const root=document.createElement("div");root.id="hw";root.innerHTML='<div id="hwlcd"><div id="hwl"></div><div id="hwr"></div><div id="hwg"></div></div><div id="hwst"></div><div id="hwk"><i></i></div>';
 document.body.append(root);
+css.textContent+=`#hw.hz #hwlcd{flex-direction:column;position:relative;background:radial-gradient(circle,#ffffff14 1px,transparent 1.5px) 0 0/14px 14px,linear-gradient(160deg,var(--lcd,#062a5e),#000)}
+#hw.hz #hwl{width:auto;flex:none;display:flex;position:relative;border:0;border-bottom:1px solid var(--lt,#cfe6ff);padding:4px 40%}
+#hw.hz #hwl .it{flex:none;flex-direction:column;align-items:center;gap:0;width:66px;padding:2px;background:none;color:var(--lt,#cfe6ff);font-size:11px}
+#hw.hz #hwl .it::before{content:attr(data-i);font-size:22px;line-height:28px}
+#hw.hz #hwl .cur,#hw.hz #hwl .on{opacity:1;font-weight:bold;text-shadow:0 0 8px var(--lt,#cfe6ff)}
+#hw.hz #hwr,#hw.hz #hwg{min-height:0;padding:4px 8%}#hw.hz #hwg{padding:0}
+#hw.hz #hwr .it{border-radius:14px;padding:3px 12px}
+#hw.hz #hwl .cur::before,#hw.hz #hwl .on::before{transform:scale(1.25);transition:transform .15s}
+#hwlcd{position:relative}#hwlcd>div{position:relative;z-index:1}
+#hw.anim #hwlcd::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;opacity:.22;
+background:radial-gradient(circle at 30% 40%,var(--lt,#cfe6ff) 0 2px,transparent 7px) 0 0/97px 89px,radial-gradient(circle at 70% 60%,var(--lt,#cfe6ff) 0 1px,transparent 5px) 0 0/61px 71px;animation:hwfloat 24s linear infinite}
+@keyframes hwfloat{from{background-position:0 0,0 0}to{background-position:97px -534px,-61px -426px}}`;
 let side=0,m=0,stack=[],editing=false,armed=null;
 /* warna latar: [nama, latar, panel, garis, layar LCD, teks LCD, badan mode knob] */
 const THEMES=[["Bawaan"],["Hitam","#000000","#121212","#2a2a2a","#000000","#e8e8e8","#0a0a0a"],
@@ -32,7 +44,21 @@ function setTheme(name){
  try{localStorage.setItem("dlms_bg",theme)}catch(e){}
  readC();render();if(window.PB)PB.enter();
 }
-const colors=()=>THEMES.map(c=>act((c[0]==theme?"(•) ":"( ) ")+c[0],()=>setTheme(c[0])));
+const colors=()=>[act((anim=="1"?"[x] ":"[ ] ")+"Animasi",()=>setAnim(anim=="1"?"":"1"))].concat([["","Model: Klasik"],["hz","Model: Horizontal"]].map(([v,l])=>act((model==v?"(•) ":"( ) ")+l,()=>setModel(v))).concat(THEMES.map(c=>act((c[0]==theme?"(•) ":"( ) ")+c[0],()=>setTheme(c[0])))));
+/* model menu: Klasik (kiri-kanan) atau Horizontal (kategori di atas, isi di bawah) */
+let model="";try{model=localStorage.getItem("dlms_model")||""}catch(e){}
+const ICON=["⌂","⇵","⇄","▦","★","◐","⏻"];
+function setModel(v){model=v;root.classList.toggle("hz",v=="hz");try{localStorage.setItem("dlms_model",v)}catch(e){}}
+/* animasi: geser saat ganti menu, partikel cahaya melayang di latar */
+let anim="1",prevM=null;try{anim=localStorage.getItem("dlms_anim")??"1"}catch(e){}
+function setAnim(v){anim=v;root.classList.toggle("anim",v=="1");try{localStorage.setItem("dlms_anim",v)}catch(e){}}
+function slide(l,r){
+ const d=prevM==null?0:m-prevM;prevM=m;
+ if(!d||anim!="1"||!l.animate)return;
+ const o={duration:150,easing:"ease-out"},hz=model=="hz";
+ [...l.children].forEach(e=>e.animate([{transform:hz?`translateX(${d*66}px)`:`translateY(${d*8}px)`},{transform:"none"}],{...o,composite:"add"}));
+ r.animate([{opacity:0,transform:hz?`translateX(${d*30}px)`:`translateY(${d*14}px)`},{opacity:1,transform:"none"}],o);
+}
 const MENU=["HOME","XOVER","ROUTE","MODUL","PRESET","WARNA","KELUAR"];
 const go=fn=>{stack.push({fn,i:0});editing=false};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -149,7 +175,10 @@ function draw(){
  const G_=q("hwg"),list0=items(),home=m==0&&!side,peq=side&&list0.peq;
  l.style.display=peq?"none":"";r.style.display=peq||home?"none":"";G_.style.display=peq||home?"flex":"none";
  if(home){if(!q("hwsp")){G_.innerHTML='<canvas id="hwsp"></canvas>';spT=setInterval(spDraw,100)}}else{if(spT)spStop();G_.innerHTML=""}
- MENU.forEach((t,i)=>row(l,t,null,i==m?(side?"":"cur"):"dim"));
+ MENU.forEach((t,i)=>row(l,t,null,i==m?(side?"on":"cur"):"dim"));
+ [...l.children].forEach((e,i)=>e.dataset.i=ICON[i]);
+ if(model=="hz")l.scrollLeft=l.children[m].offsetLeft-l.clientWidth/2+l.children[m].offsetWidth/2;
+ slide(l,r);
  const tp=stack[stack.length-1],ci=side&&tp?list0[tp.i]:null;
  q("hwst").textContent=editing&&ci&&ci.hint&&ci.hint()||q("st").textContent;
  const list=list0,top=stack[stack.length-1],cur=side&&top?top.i=clamp(top.i,0,list.length-1):-1;
@@ -184,7 +213,7 @@ document.querySelector(".drp").append(b);
 const sw=document.createElement("select");sw.style.cssText="width:100%;margin-top:6px";
 THEMES.forEach(c=>{const o=document.createElement("option");o.value=c[0];o.textContent="Latar: "+c[0];sw.append(o)});
 sw.onchange=()=>setTheme(sw.value);document.querySelector(".drp").append(sw);
-setTheme(theme);sw.value=theme;
+setAnim(anim);setModel(model);setTheme(theme);sw.value=theme;
 q("hb").addEventListener("click",()=>sw.value=theme);
 window.HW={turn,press};
 try{if(localStorage.getItem("dlms_knob"))show_(true)}catch(e){}
