@@ -131,8 +131,11 @@ function spDraw(){
  const w=c.width/v.length;v.forEach((x,i)=>{const h=Math.min(1,x)*(c.height-18);g.fillRect(i*w+1,c.height-14-h,w-2,h)});
  [["40",0],["250",.3],["1k",.52],["4k",.74],["16k",.93]].forEach(([t,x])=>g.fillText(t,x*c.width,c.height-2));
 }
-const modul=()=>[act("+ Tambah modul",()=>go(()=>Object.keys(A.SCH).filter(k=>!A.SCH[k].io).map(k=>act(A.SCH[k].t,()=>{A.addNode(k);stack.pop()})))),
- ...nodes().map(n=>act(nname(n),()=>go(params(n)))),apply()];
+/* MODUL: efek dikumpulkan dalam submenu EFEK */
+const adder=fx=>()=>Object.keys(A.SCH).filter(k=>!A.SCH[k].io&&A.isFx(k)==fx).map(k=>act(A.SCH[k].t,()=>{A.addNode(k);stack.pop()}));
+const owned=fx=>nodes().filter(n=>A.isFx(n.type)==fx).map(n=>act(nname(n),()=>go(params(n))));
+const efek=()=>[act("+ Tambah efek",()=>go(adder(true))),...owned(true),apply()];
+const modul=()=>[act("+ Tambah modul",()=>go(adder(false))),act("EFEK ▸",()=>go(efek)),...owned(false),apply()];
 function route(){
  const out=[apply()];
  A.G.nodes.forEach(a=>A.SCH[a.type].outs.forEach(p=>{
