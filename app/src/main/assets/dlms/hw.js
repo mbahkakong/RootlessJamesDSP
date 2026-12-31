@@ -17,6 +17,9 @@ css.textContent+=`#hwg{flex:1;min-width:0;display:none;flex-direction:column;ove
 document.head.append(css);
 const root=document.createElement("div");root.id="hw";root.innerHTML='<div id="hwlcd"><div id="hwl"></div><div id="hwr"></div><div id="hwg"></div><div id="hwst"></div></div><div id="hwk"><i></i></div>';
 document.body.append(root);
+css.textContent+=`#hwpv.gq{display:flex;gap:2px;padding:6px 4px 2px}.gb{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+.gb i{flex:1;width:2px;position:relative;margin:4px 0;background:var(--lt,#cfe6ff);opacity:.9}.gb s{position:absolute;left:-7px;width:16px;height:7px;margin-bottom:-3px;background:var(--lt,#cfe6ff)}
+.gb small{font-size:8px}.gb.cur{background:#ffffff2a}.gb.ed{background:#ffd34d55}.gb.ed s{background:#ffd34d}`;
 css.textContent+=`#hw.hz #hwlcd{flex-direction:column;position:relative;background:radial-gradient(circle,#ffffff14 1px,transparent 1.5px) 0 0/14px 14px,linear-gradient(160deg,var(--lcd,#062a5e),#000)}
 #hw.hz #hwl{width:auto;flex:none;display:flex;position:relative;border:0;border-bottom:1px solid var(--lt,#cfe6ff);padding:4px 40%}
 #hw.hz #hwl .it{flex:none;flex-direction:column;align-items:center;gap:0;width:66px;padding:2px;background:none;color:var(--lt,#cfe6ff);font-size:11px}
@@ -69,6 +72,7 @@ const stepOf=(k,s)=>STEPS[k].o.includes(ST[s+k])?ST[s+k]:STEPS[k].d;
 function cat(l,d){
  if(/delay/i.test(l))return"t";
  if(/(^| )Q$/.test(l))return"q";
+ if(d.u=="db")return"g";
  if(d.u=="hz"||/hz|freq/i.test(l))return d.max>100?"f":undefined;
  if(d.u=="db"||/gain|limiter|threshold|makeup|\bdB\b/i.test(l))return"g";
 }
@@ -77,7 +81,7 @@ function withSteps(items,s){
  const r=[...cats.map(k=>({t:"STEP "+STEPS[k].n,v:()=>stepOf(k,s)+" "+STEPS[k].u,turn:n=>{
   const o=STEPS[k].o;ST[s+k]=o[clamp(o.indexOf(stepOf(k,s))+Math.sign(n),0,o.length-1)];
   try{localStorage.setItem("dlms_step",JSON.stringify(ST))}catch(e){}}})),...items];
- r.peq=items.peq;return r;
+ r.peq=items.peq;r.geq=items.geq;return r;
 }
 function num(label,get,set,d){const lg=d.log&&d.max>100,s=sc,c=cat(label,d);return{cat:c,t:label,hint:()=>c?"STEP "+stepOf(c,s)+" "+STEPS[c].u:"",v:()=>{const v=get();return lg?Math.round(v)+" Hz":String(+v.toFixed(2))},turn:n=>{
  let v=get();
@@ -92,6 +96,7 @@ function params(n){return()=>{
  if(!A.G.nodes.includes(n))return[act("Modul sudah dihapus",()=>{})];
  sc=n.id;if(n.type=="peq")return withSteps(peqItems(n),n.id);
  const items=A.SCH[n.type].p.map(d=>num(d.l.replace(/ (\d=|0=).*/,""),()=>n.p[d.k],v=>{n.p[d.k]=v;A.changed(false)},d));
+ if(n.type=="geq"){items.forEach(x=>x.t=x.t.replace(/^GEQ | Hz dB$/g,""));items.geq=n}
  items.push(num("Nomor #",()=>A.num(n),v=>A.setLabel(n,n.name,v),{min:1,max:999,step:1}));
  if(n.type=="peq")items.push(act("Muat preset PEQ",()=>go(()=>list("peqpresets",d=>{Object.assign(n.p,A.cleanPeq(d));A.changed(false)}))),
   act("Simpan preset PEQ",()=>save("peqpresets",Object.assign({},n.p))));
@@ -158,14 +163,14 @@ const PAGES=[()=>[],route,modul,preset,colors,()=>[act("► Kembali ke tampilan 
 function items(){
  const top=stack[stack.length-1],list=(top?top.fn:PAGES[m])();
  if(!side)return list;
- const r=[act("◄ KEMBALI",()=>{stack.pop();if(!stack.length)side=0}),...list];r.peq=list.peq;return r;
+ const r=[act("◄ KEMBALI",()=>{stack.pop();if(!stack.length)side=0}),...list];r.peq=list.peq;r.geq=list.geq;return r;
 }
 function draw(){
  const l=q("hwl"),r=q("hwr");l.innerHTML=r.innerHTML="";
  const row=(box,text,val,cls)=>{const d=document.createElement("div"),a=document.createElement("span");d.className="it "+cls;a.textContent=text;d.append(a);
-  if(val!=null){const b=document.createElement("b");b.textContent=val;d.append(b)}box.append(d);if(cls.includes("cur"))d.scrollIntoView({block:"nearest"})};
- const G_=q("hwg"),list0=items(),home=m==0&&!side,peq=side&&list0.peq;
- l.style.display=peq?"none":"";r.style.display=peq||home?"none":"";G_.style.display=peq||home?"flex":"none";
+  if(val!=null){const b=document.createElement("b");b.textContent=val;d.append(b)}box.append(d);if(cls=="cur"||cls=="ed")d.scrollIntoView({block:"nearest"})};
+ const G_=q("hwg"),list0=items(),home=m==0&&!side,peq=side&&list0.peq,gq=side&&list0.geq,gfx=peq||gq;
+ l.style.display=gfx?"none":"";r.style.display=gfx||home?"none":"";G_.style.display=gfx||home?"flex":"none";
  if(home){if(!q("hwsp")){G_.innerHTML='<canvas id="hwsp"></canvas>';spT=setInterval(spDraw,100)}}else{if(spT)spStop();G_.innerHTML=""}
  MENU.forEach((t,i)=>row(l,t,null,i==m?(side?"on":"cur"):"dim"));
  [...l.children].forEach((e,i)=>e.dataset.i=ICON[i]);
@@ -174,9 +179,15 @@ function draw(){
  const tp=stack[stack.length-1],ci=side&&tp?list0[tp.i]:null;
  q("hwst").textContent=editing&&ci&&ci.hint&&ci.hint()||q("st").textContent;
  const list=list0,top=stack[stack.length-1],cur=side&&top?top.i=clamp(top.i,0,list.length-1):-1;
- if(peq){
-  const pv=document.createElement("div"),c=document.createElement("div");pv.id="hwpv";c.id="hwc";pv.append(A.peqUI(list.peq));
-  list.forEach((it,i)=>{const s=document.createElement("span");s.textContent=it.t+(it.v&&i==cur&&editing?" "+it.v():"");if(i==cur)s.className=editing?"ed":"cur";c.append(s)});
+ if(gfx){
+  const pv=document.createElement("div"),c=document.createElement("div");pv.id="hwpv";c.id="hwc";if(peq)pv.append(A.peqUI(list.peq));else{
+   const sel=list[cur];
+   A.SCH.geq.p.forEach(d=>{const v=gq.p[d.k]||0,f=d.l.replace(/^GEQ | Hz dB$/g,""),on=sel.t==f,b=document.createElement("div");
+    b.className="gb"+(on?(editing?" ed":" cur"):"");b.innerHTML='<i><s></s></i><small></small>';
+    b.querySelector("s").style.bottom=(v-d.min)/(d.max-d.min)*100+"%";b.querySelector("small").textContent=f>=1000?f/1000+"k":f;pv.append(b)});
+   pv.className="gq";
+  }
+  list.forEach((it,i)=>{const s=document.createElement("span");s.textContent=it.t+(it.v&&i==cur&&(editing||gq)?" "+it.v():"");if(i==cur)s.className=editing?"ed":"cur";c.append(s)});
   G_.append(pv,c);c.scrollLeft=c.children[cur].offsetLeft-c.offsetLeft-60;return}
  list.forEach((it,i)=>row(r,it.t,it.v?it.v():null,i==cur?(editing?"ed":"cur"):""));
 }
