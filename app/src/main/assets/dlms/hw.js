@@ -94,11 +94,11 @@ const nname=n=>A.title(n)+" #"+A.num(n);
 
 function params(n){return()=>{
  if(!A.G.nodes.includes(n))return[act("Modul sudah dihapus",()=>{})];
- sc=n.id;if(n.type=="peq")return withSteps(peqItems(n),n.id);
+ sc=n.id;if(/^peq/.test(n.type))return withSteps(peqItems(n),n.id);
  const items=A.SCH[n.type].p.map(d=>num(d.l.replace(/ (\d=|0=).*/,""),()=>n.p[d.k],v=>{n.p[d.k]=v;A.changed(false)},d));
- if(n.type=="geq"){items.forEach(x=>x.t=x.t.replace(/^GEQ | Hz dB$/g,""));items.geq=n}
+ if(/^geq/.test(n.type)){items.forEach(x=>x.t=x.t.replace(/^GEQ | Hz dB$/g,""));items.geq=n}
  items.push(num("Nomor #",()=>A.num(n),v=>A.setLabel(n,n.name,v),{min:1,max:999,step:1}));
- if(n.type=="peq")items.push(act("Muat preset PEQ",()=>go(()=>list("peqpresets",d=>{Object.assign(n.p,A.cleanPeq(d));A.changed(false)}))),
+ if(/^peq/.test(n.type))items.push(act("Muat preset PEQ",()=>go(()=>list("peqpresets",d=>{Object.assign(n.p,A.cleanPeq(d));A.changed(false)}))),
   act("Simpan preset PEQ",()=>save("peqpresets",Object.assign({},n.p))));
  items.push(apply(),act(armed==n?"Tekan lagi: HAPUS":"Hapus modul",()=>{if(armed!=n){armed=n;return}armed=null;A.del(n);stack.pop()}));
  return withSteps(items,n.id);

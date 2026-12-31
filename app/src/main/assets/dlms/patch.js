@@ -101,8 +101,10 @@ const FXDEF={
   `${z("g")}+=(${z("t")}-${z("g")})*(${z("t")}?0.02:1-exp(-1/(${p("re")}*0.001*srate))); ${o}=${z("i")}*${z("g")};`)]
 };
 Object.entries(FXDEF).forEach(([k,[t,p]])=>SCH[k]={t,ins:["in"],outs:["out"],cat:"acc",p});
+SCH.peqst={...SCH.peq,t:"PEQ Stereo",ins:["L","R"],outs:["L","R"]};
+SCH.geqst={...SCH.geq,t:"GEQ Stereo",ins:["L","R"],outs:["L","R"]};
 const ADD={mix:["mix4","mixer"],acc:["peq","geq","filt","xover","gain","delay","comp","limiter","apf","matrix"],pb:["mix4","mixer","peq","geq","filt","xover","gain","delay","comp","limiter","apf","matrix"]};
-ADD.acc.push(...Object.keys(FXDEF));if(ADD.pb!==ADD.acc)ADD.pb.push(...Object.keys(FXDEF));
+ADD.acc.unshift("peqst","geqst");if(ADD.pb!==ADD.acc)ADD.pb.unshift("peqst","geqst");ADD.acc.push(...Object.keys(FXDEF));if(ADD.pb!==ADD.acc)ADD.pb.push(...Object.keys(FXDEF));
 const r3=v=>+(+v).toFixed(3);
 
 /* ---------- graf ---------- */
@@ -127,6 +129,8 @@ const TPL={
   ed(G,3,"out",6,"in");ed(G,6,"out",7,"in");ed(G,7,"low",8,"in");ed(G,8,"out",9,"in");ed(G,9,"out",10,"in");ed(G,10,"out",11,"in");ed(G,11,"out",12,"in");ed(G,12,"out",4,"in");
   ed(G,7,"high",13,"in");ed(G,13,"out",14,"in");ed(G,14,"out",15,"in");ed(G,15,"out",16,"in");ed(G,16,"out",5,"in");return G},
  "Stereo langsung":()=>{const G=mkG();io(G);ed(G,1,"out",4,"in");ed(G,2,"out",5,"in");return G},
+ "Stereo + GEQ & PEQ (1 blok)":()=>{const G=mkG();io(G);G.nextId=8;nd(G,6,"geqst",200,100);nd(G,7,"peqst",400,100);
+  [["L",1,4],["R",2,5]].forEach(([c,i,o])=>{ed(G,i,"out",6,c);ed(G,6,c,7,c);ed(G,7,c,o,"in")});return G},
  "Stereo + PEQ tiap sisi":()=>{const G=mkG();io(G);G.nextId=8;nd(G,6,"peq",300,20);nd(G,7,"peq",300,260);
   ed(G,1,"out",6,"in");ed(G,6,"out",4,"in");ed(G,2,"out",7,"in");ed(G,7,"out",5,"in");return G}
 };
@@ -139,7 +143,14 @@ function topo(G){
 }
 
 /* ---------- generator skrip EEL ---------- */
-function gen(G){
+function mono(G){
+ const BASE={peqst:"peq",geqst:"geq"},st=new Set(G.nodes.filter(n=>BASE[n.type]).map(n=>n.id));
+ const nodes=G.nodes.flatMap(n=>st.has(n.id)?[{...n,type:BASE[n.type]},{...n,type:BASE[n.type],id:n.id+20000}]:[n]);
+ const side=([id,p],plain)=>st.has(id)?[p=="R"?id+20000:id,plain]:[id,p];
+ return{nodes,edges:G.edges.map(e=>({f:side(e.f,"out"),t:side(e.t,"in")})),nextId:G.nextId};
+}
+function gen(G0){
+ const G=mono(G0);
  const ord=topo(G);if(!ord)return{err:"Ada kabel melingkar (loop). Hapus salah satunya."};
  const by={};G.nodes.forEach(n=>by[n.id]=n);
  const H=[],I=[],NI=[],R=[];let mem=0;
@@ -209,7 +220,7 @@ function gen(G){
   }});
  const text=`desc: DLMS Patchbay
 //tags: dlms patchbay
-//graph:${JSON.stringify(G)}
+//graph:${JSON.stringify(G0)}
 ${H.join("\n")}
 
 @init
@@ -529,7 +540,7 @@ function rackShell(n){
  r.append(h,ed,el("div","rkb"));return r;
 }
 function rackUI(n){
- if(n.type=="peq")return peqUI(n);
+ if(n.type=="peq"||n.type=="peqst")return peqUI(n);
  const r=rackShell(n),b=r.querySelector(".rkb"),row=el("div","krow");b.append(row);
  const hzfm=v=>hzf(v)+" Hz",A="#ffa94d";
  if(n.type=="delay"){
@@ -538,7 +549,7 @@ function rackUI(n){
    knob(row,pk(n,"ms",{label:"DELAY",min:0,max:100,step:.05,ring:A,big:1,fmt:v=>v.toFixed(2)+" ms",set:v=>{n.p.ms=v;lc.textContent=`${v.toFixed(2)} ms  ≈  ${(v*.343).toFixed(2)} m`},commit:()=>{changed(false);build()}}));
    knob(row,{label:"JARAK",min:0,max:34.3,step:.05,ring:"#4dabf7",big:1,fmt:v=>v.toFixed(2)+" m",get:()=>n.p.ms*.343,set:v=>{n.p.ms=r3(v/.343);lc.textContent=`${n.p.ms.toFixed(2)} ms  ≈  ${v.toFixed(2)} m`},commit:()=>{changed(false);build()}})};
   build();b.append(lc,el("div","hint","Time alignment: sub dan mid/high atau delay tower. 1 ms ≈ 34,3 cm (suara 343 m/s)."));return r}
- if(n.type=="geq"){
+ if(n.type=="geq"||n.type=="geqst"){
   const lc=el("div","lcd v","15-BAND GEQ · ketuk atau geser fader");b.append(lc);
   const fs=el("div","gfs g15"),LB=[25,40,63,100,160,250,400,630,"1k","1.6k","2.5k","4k","6.3k","10k","16k"];
   GQ.forEach((f,i)=>fader(fs,pk(n,"b"+(i+1),{label:LB[i],min:-12,max:12,step:.5,h:116,sm:1,fmt:dbf,hint:v=>{lc.textContent=`${f} Hz   ${dbf(v)} dB`},ticks:i==0?[12,0,-12]:null})));
