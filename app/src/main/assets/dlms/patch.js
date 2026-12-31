@@ -184,7 +184,7 @@ function gen(G0){
    for(let i=0;i<7;i++)R.push(`${v("aL")} = bq(${gb[0]+9*i}, ${v("aL")}); ${v("aR")} = bq(${gb[1]+9*i}, ${v("aR")});`);
    R.push(`${S(id,"L")} = ${v("aL")}*${v("mgl")};`,`${S(id,"R")} = ${v("aR")}*${v("mgr")};`);break}
   case"peq":{const b=al(54);for(let i=1;i<=6;i++){const x=b+9*(i-1),a=`${v("f"+i)}, ${v("g"+i)}`;NI.push(`${v("t"+i)}<0.5 ? setpk(${x}, ${v("f"+i)}, ${v("g"+i)}, ${v("q"+i)}) : (${v("t"+i)}<1.5 ? setls(${x}, ${a}) : sethsf(${x}, ${a}));`)}
-   R.push(`${v("v")} = ${inx(n,"in")};`);for(let i=0;i<6;i++)R.push(`${v("v")} = bq(${b+9*i}, ${v("v")});`);
+   R.push(`${v("v")} = ${inx(n,"in")};`);for(let i=0;i<6;i++)R.push(`abs(${v("g"+(i+1))})>0.01 ? (${v("v")} = bq(${b+9*i}, ${v("v")}));`);
    R.push(`${S(id,"out")} = ${v("v")};`);break}
   case"filt":{const b=al(72);
    NI.push(`${v("ha")} = ${Q(v("hs"))}; ${v("hb")} = ${Qb(v("hs"))}; ${v("la")} = ${Q(v("ls"))}; ${v("lb")} = ${Qb(v("ls"))};`);
@@ -202,7 +202,7 @@ function gen(G0){
   case"delay":{const b=al(8192);NI.push(`${v("d")} = min(floor(${v("ms")}*0.001*srate+0.5), 8190); ${v("buf")} = ${b};`);
    R.push(`${v("buf")}[wp] = ${inx(n,"in")};`,`${v("rp")} = wp-${v("d")}; ${v("rp")}<0 ? (${v("rp")} += 8192);`,`${S(id,"out")} = ${v("buf")}[${v("rp")}];`);break}
   case"geq":{const b=al(135);GQ.forEach((f,i)=>NI.push(`setpk(${b+9*i}, ${f}, ${v("b"+(i+1))}, 2.1);`));
-   R.push(`${v("v")} = ${inx(n,"in")};`);GQ.forEach((f,i)=>R.push(`${v("v")} = bq(${b+9*i}, ${v("v")});`));R.push(`${S(id,"out")} = ${v("v")};`);break}
+   R.push(`${v("v")} = ${inx(n,"in")};`);GQ.forEach((f,i)=>R.push(`abs(${v("b"+(i+1))})>0.01 ? (${v("v")} = bq(${b+9*i}, ${v("v")}));`));R.push(`${S(id,"out")} = ${v("v")};`);break}
   case"apf":{const b=al(9);NI.push(`setap(${b}, ${v("f")}, ${v("q")});`);R.push(`${S(id,"out")} = bq(${b}, ${inx(n,"in")});`);break}
   case"comp":
    NI.push(`${v("ka")} = 1-exp(-1/(${v("at")}*0.001*srate)); ${v("kr")} = 1-exp(-1/(${v("re")}*0.001*srate)); ${v("kw")} = 1-exp(-1/(${v("rw")}*0.001*srate)); ${v("sl")} = ${v("ra")}>=19.9 ? 1 : 1-1/${v("ra")}; ${v("ms")} = 0; ${v("gs")} = 0;`);
