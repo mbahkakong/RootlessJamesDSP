@@ -47,7 +47,7 @@ function setTheme(name){
 const colors=()=>[act((anim=="1"?"[x] ":"[ ] ")+"Animasi",()=>setAnim(anim=="1"?"":"1"))].concat([["","Model: Klasik"],["hz","Model: Horizontal"]].map(([v,l])=>act((model==v?"(•) ":"( ) ")+l,()=>setModel(v))).concat(THEMES.map(c=>act((c[0]==theme?"(•) ":"( ) ")+c[0],()=>setTheme(c[0])))));
 /* model menu: Klasik (kiri-kanan) atau Horizontal (kategori di atas, isi di bawah) */
 let model="";try{model=localStorage.getItem("dlms_model")||""}catch(e){}
-const ICON=["⌂","⇵","⇄","▦","★","◐","⏻"];
+const ICON=["⌂","⇄","▦","★","◐","⏻"];
 function setModel(v){model=v;root.classList.toggle("hz",v=="hz");try{localStorage.setItem("dlms_model",v)}catch(e){}}
 /* animasi: geser saat ganti menu, partikel cahaya melayang di latar */
 let anim="1",prevM=null;try{anim=localStorage.getItem("dlms_anim")??"1"}catch(e){}
@@ -59,7 +59,7 @@ function slide(l,r){
  [...l.children].forEach(e=>e.animate([{transform:hz?`translateX(${d*66}px)`:`translateY(${d*8}px)`},{transform:"none"}],{...o,composite:"add"}));
  r.animate([{opacity:0,transform:hz?`translateX(${d*30}px)`:`translateY(${d*14}px)`},{opacity:1,transform:"none"}],o);
 }
-const MENU=["HOME","XOVER","ROUTE","MODUL","PRESET","WARNA","KELUAR"];
+const MENU=["HOME","ROUTE","MODUL","PRESET","WARNA","KELUAR"];
 const go=fn=>{stack.push({fn,i:0});editing=false};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const STEPS={f:{n:"Frekuensi",u:"Hz",o:[1,10,100,1000],d:10},g:{n:"Gain",u:"dB",o:[.1,.5,1,3],d:.5},t:{n:"Delay",u:"ms",o:[.05,.1,1,10],d:.1},q:{n:"Q",u:"",o:[.1,.5,1],d:.1}};
@@ -88,15 +88,6 @@ const apply=()=>act("► TERAPKAN",()=>A.doApply());
 const nodes=()=>A.G.nodes.filter(n=>!A.SCH[n.type].io);
 const nname=n=>A.title(n)+" #"+A.num(n);
 
-function xover(){
- let ok=true;try{ok=JSON.parse(Android.getState()).params.some(p=>p.k=="xbyp")}catch(e){}
- if(!ok)return[act("► Aktifkan crossover",()=>q("xo-tpl").click())];
- let head="";try{head=Android.readAsset("Liveprog/dlms_pro.eel")}catch(e){}
- sc="xo";const items=[],re=/^\/\/(\w+):[^<\n]*<([-\d.]+),([-\d.]+),([-\d.]+)>(.*)$/gm;let x;
- while((x=re.exec(head))){const[,k,min,max,step,l]=x;if(!(k in P))continue;
-  items.push(num(l.split(/ \d| dB per/)[0].replace("MidHigh","Hi").replace("polaritas","pol.").replace(" freq Hz"," freq").replace(" gain dB"," gain").slice(0,18),()=>P[k],v=>{P[k]=v;sched();render()},{min:+min,max:+max,step:+step,log:/^(fc|shpf|hlpf|[sh]\df)$/.test(k)}))}
- return withSteps(items,"xo");
-}
 function params(n){return()=>{
  if(!A.G.nodes.includes(n))return[act("Modul sudah dihapus",()=>{})];
  sc=n.id;if(n.type=="peq")return withSteps(peqItems(n),n.id);
@@ -160,11 +151,9 @@ function list(key,load){
  return r.length?r:[act("Belum ada preset",()=>{})];
 }
 const preset=()=>[
- act("Muat crossover",()=>go(()=>Object.keys({...PR,...USER}).map(n=>act(n,()=>{P={...DEFS,...(PR[n]||USER[n])};flush();render();stack.pop();A.say("Dimuat: "+n)})))),
- act("Simpan crossover",()=>{let i=1;while(USER["Knob "+i]||PR["Knob "+i])i++;USER["Knob "+i]={...P};sv();fillPs();A.say("Tersimpan: Knob "+i)}),
  act("Muat patchbay",()=>go(()=>list("pbpresets",d=>A.loadGraph(d)))),
  act("Simpan patchbay",()=>save("pbpresets",A.G)),apply()];
-const PAGES=[()=>[],xover,route,modul,preset,colors,()=>[act("► Kembali ke tampilan biasa",()=>show_(false))]];
+const PAGES=[()=>[],route,modul,preset,colors,()=>[act("► Kembali ke tampilan biasa",()=>show_(false))]];
 
 function items(){
  const top=stack[stack.length-1],list=(top?top.fn:PAGES[m])();
